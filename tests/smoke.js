@@ -125,4 +125,13 @@ assert.ok(css.includes(".achievement-ready"), "completed achievements need a dis
 assert.ok(css.includes(".tile-clearing"), "matched tiles need a clearing animation");
 assert.ok(css.includes("@keyframes tileFall"), "new tiles need a falling animation");
 assert.ok(!app.includes('[["22", "хода в рейде"]'), "rules must not show obsolete move count");
+
+assert.ok(app.includes("function renderChronicle()"), "personal player chronicle must render");
+assert.ok(app.includes("function getMainGoal()"), "a clear next long-term goal must be available");
+assert.ok(app.includes("function showOnboardingStep()"), "guided onboarding must exist");
+assert.ok(app.includes("state.chronicle.sessions += 1"), "player session history must be tracked");
+assert.ok(app.includes('activeTab === "chronicle"'), "chronicle tab must be reachable");
+assert.ok(css.includes(".main-goal"), "main goal needs a visual component");
+assert.ok(css.includes(".chronicle-timeline"), "chronicle milestones need a visual timeline");
+
 console.log("Smoke checks passed: schema, campaign, arcade, special tiles, animations, saves, ads and required assets.");
