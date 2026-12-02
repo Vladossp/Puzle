@@ -31,7 +31,7 @@
 
   function createDailyState() {
     return {
-      date: todayKey(), adClaims: 0, raidPasses: 0, loginClaimed: false,
+      date: todayKey(), adClaims: 0, loginClaimed: false,
       quests: Object.fromEntries(DATA.missions.map((mission) => [mission.id, 0])),
       claimed: [], raidsPlayed: 0, arcadeRuns: 0
     };
@@ -51,6 +51,7 @@
       version: DATA.version,
       updatedAt: now,
       resources: { ...DATA.balance.startingResources },
+      raidPasses: 0,
       energy: { value: DATA.balance.energyCap, updatedAt: now },
       campaign: { unlocked: 1, wins: 0, totalMatches: 0, completed: false, stars: {} },
       buildings: { hq: 1, workshop: 1, hydro: 1, depot: 1 },
@@ -106,7 +107,7 @@
     out.achievements = { claimed: Array.isArray(raw.achievements && raw.achievements.claimed) ? raw.achievements.claimed.filter((id) => DATA.achievements.some((item) => item.id === id)) : [] };
     out.armory = { owned: Array.isArray(raw.armory && raw.armory.owned) ? raw.armory.owned.filter(id => DATA.equipment.some(x => x.id === id)) : [], equipped: { ...((raw.armory && raw.armory.equipped) || {}) }, crafting: raw.armory && raw.armory.crafting && DATA.equipment.some(x => x.id === raw.armory.crafting.id) ? raw.armory.crafting : null };
     out.expeditions = { claimed: Array.isArray(raw.expeditions && raw.expeditions.claimed) ? raw.expeditions.claimed : [], active: raw.expeditions && raw.expeditions.active && DATA.expeditions.some(x => x.id === raw.expeditions.active.id) ? raw.expeditions.active : null };
-    out.daily.raidPasses = number(out.daily.raidPasses);
+    out.raidPasses = number(raw.raidPasses !== undefined ? raw.raidPasses : raw.daily && raw.daily.raidPasses);
     out.collection = { blueprints: number(raw.collection && raw.collection.blueprints), artifacts: number(raw.collection && raw.collection.artifacts) };
     out.event = { week: String(raw.event && raw.event.week || ""), bossDamage: number(raw.event && raw.event.bossDamage), claimed: !!(raw.event && raw.event.claimed) };
     out.season = { claimed: Array.isArray(raw.season && raw.season.claimed) ? raw.season.claimed : [] };
@@ -285,7 +286,7 @@
       }
       state.daily.adClaims += 1;
       state.resources.scrap += DATA.balance.rewardedAdScrap;
-      state.daily.raidPasses += DATA.balance.raidPassesPerAd || 1;
+      state.raidPasses += DATA.balance.raidPassesPerAd || 1;
       saveGame(true);
       showToast("Поставка получена: +" + DATA.balance.rewardedAdScrap + " деталей и +1 проходка в рейд.");
     } catch (error) {
@@ -403,7 +404,7 @@
 
         <section class="reward-ad-card">
           <div class="ad-icon">▶</div>
-          <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Видео даст +45 деталей и 1 дополнительный вход в рейд. Проходок: ${state.daily.raidPasses}.</span></div>
+          <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Видео даст +45 деталей и 1 дополнительный вход в рейд. Проходок: ${state.raidPasses}.</span></div>
           <button class="btn btn-small btn-secondary" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>Смотреть</button>
         </section>
         <p class="footer-note">Гидропоника производит провизию, пока вас нет. Энергия восстанавливается со временем. Прогресс хранится на устройстве и синхронизируется с VK, когда это доступно.</p>
@@ -457,7 +458,7 @@
           </div>
           <div class="subtle">Победа приносит детали, провизию, сплав и жетоны. За поражение энергия не возвращается.</div>
           <div class="action-row">
-            <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.daily.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.daily.raidPasses+" проходка"}</button>
+            <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.raidPasses+" проходка"}</button>
           </div>
           <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.daily.raidPasses}. Энергия восстанавливается за 30 минут.</p>
         ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков · Бесплатно</div><div class="subtle">Ранг: ${arcadeRank(state.arcade.xp||0).name} · ${state.arcade.xp||0} опыта</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= MAX_ARCADE_RUNS ? "disabled" : ""}>Начать бесплатно</button></section>` : ""}
@@ -722,7 +723,7 @@
       state.energy.value -= 1;
       if (state.energy.value < energyCap()) state.energy.updatedAt = Date.now();
     } else {
-      state.daily.raidPasses -= 1;
+      state.raidPasses -= 1;
     }
     const enemy = DATA.enemies[(level - 1) % DATA.enemies.length];
     const modifier = DATA.modifiers[(level - 1) % DATA.modifiers.length];
