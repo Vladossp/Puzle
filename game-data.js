@@ -4,11 +4,14 @@ window.GAME_DATA = {
     boardSize: 7,
     movesPerBattle: 19,
     maxCascadesPerMove: 10,
-    campaignDailyLimit: 8,
+    campaignDailyLimit: 0,
     arcadeDailyRuns: 3,
     bossPhaseThreshold: 0.5,
     energyCap: 5,
-    energyRegenMs: 20 * 60 * 1000,
+    energyRegenMs: 30 * 60 * 1000,
+    raidPassesPerAd: 1,
+    arcadeRewardMultiplier: 0.3,
+    raidDamageCap: 0.15,
     hydroProductionMs: 45 * 60 * 1000,
     hydroProductionFood: 7,
     rewardedAdsPerDay: 3,
@@ -55,10 +58,10 @@ window.GAME_DATA = {
     { id: "combo", title: "Цепная реакция", description: "Вызовите две цепочки каскадных совпадений.", target: 2, rewardText: "65 провизии · 90 жетонов", reward: { food: 65, coins: 90 } }
   ],
   equipment: [
-    {id:"rifle",name:"Карабин «Страж»",slot:"Оружие",rarity:"Редкое",icon:"⌁",bonus:0.08,cost:{scrap:90,alloy:18},description:"+8% урона в рейдах"},
-    {id:"vest",name:"Бронежилет дозорного",slot:"Броня",rarity:"Обычное",icon:"▣",bonus:0.04,cost:{scrap:65,food:25},description:"Защитное снаряжение"},
-    {id:"scope",name:"Оптический прицел",slot:"Модуль",rarity:"Эпическое",icon:"◎",bonus:0.12,cost:{scrap:130,alloy:35},description:"+12% урона особых комбинаций"},
-    {id:"medkit",name:"Тактическая аптечка",slot:"Модуль",rarity:"Редкое",icon:"+",bonus:0.06,cost:{food:100,alloy:15},description:"Медицинский комплект"}
+    {id:"rifle",name:"Карабин «Страж»",slot:"Оружие",rarity:"Редкое",icon:"⌁",bonus:0.08,cost:{scrap:90,alloy:18},blueprintCost:2,craftMs:3600000,description:"+8% урона в рейдах"},
+    {id:"vest",name:"Бронежилет дозорного",slot:"Броня",rarity:"Обычное",icon:"▣",bonus:0.04,cost:{scrap:65,food:25},blueprintCost:1,craftMs:2700000,description:"Защитное снаряжение"},
+    {id:"scope",name:"Оптический прицел",slot:"Модуль",rarity:"Эпическое",icon:"◎",bonus:0.12,cost:{scrap:130,alloy:35},blueprintCost:4,craftMs:21600000,description:"+12% урона особых комбинаций"},
+    {id:"medkit",name:"Тактическая аптечка",slot:"Модуль",rarity:"Редкое",icon:"+",bonus:0.06,cost:{food:100,alloy:15},blueprintCost:3,craftMs:10800000,description:"Медицинский комплект"}
   ],
   modifiers: [
     {id:"fog",name:"Густой туман",description:"На 2 хода меньше",moves:-2,hp:1,reward:1.12},
@@ -71,11 +74,11 @@ window.GAME_DATA = {
     {id:"wins20",target:20,reward:{alloy:100,coins:250}}
   ],
   expeditions: [
-    {id:"outskirts",name:"Заросшие окраины",danger:"Низкая",requirement:1,reward:{scrap:75,food:35,coins:30},description:"Осмотрите заброшенные склады."},
-    {id:"station",name:"Старая станция",danger:"Средняя",requirement:5,reward:{scrap:100,alloy:25,coins:55},description:"Обыщите вагоны и тоннели."},
-    {id:"hospital",name:"Городская клиника",danger:"Средняя",requirement:10,reward:{food:110,alloy:35,coins:70},description:"Найдите медикаменты и материалы."},
-    {id:"reactor",name:"Энергоблок",danger:"Высокая",requirement:15,reward:{scrap:150,alloy:55,coins:90},description:"Заберите энергоячейки."},
-    {id:"nest",name:"Гнездо заражённых",danger:"Критическая",requirement:25,reward:{scrap:220,food:140,alloy:85,coins:130},description:"Уничтожьте логово заражённых."}
+    {id:"outskirts",name:"Заросшие окраины",danger:"Низкая",requirement:1,durationMs:7200000,blueprints:1,reward:{scrap:75,food:35,coins:30},description:"Осмотрите заброшенные склады."},
+    {id:"station",name:"Старая станция",danger:"Средняя",requirement:5,durationMs:14400000,blueprints:2,reward:{scrap:100,alloy:25,coins:55},description:"Обыщите вагоны и тоннели."},
+    {id:"hospital",name:"Городская клиника",danger:"Средняя",requirement:10,durationMs:14400000,artifacts:1,reward:{food:110,alloy:35,coins:70},description:"Найдите медикаменты и материалы."},
+    {id:"reactor",name:"Энергоблок",danger:"Высокая",requirement:15,durationMs:21600000,blueprints:3,reward:{scrap:150,alloy:55,coins:90},description:"Заберите энергоячейки."},
+    {id:"nest",name:"Гнездо заражённых",danger:"Критическая",requirement:25,durationMs:28800000,blueprints:4,artifacts:2,reward:{scrap:220,food:140,alloy:85,coins:130},description:"Уничтожьте логово заражённых."}
   ],
   achievements: [
     { id: "first_blood", title: "Первый успех", description: "Одержите первую победу в кампании.", target: 1, rewardText: "50 жетонов", reward: { coins: 50 } },
