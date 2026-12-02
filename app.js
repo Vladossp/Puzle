@@ -6,6 +6,9 @@
   const TILE_TYPES = Object.keys(DATA.tiles);
   const BOARD_SIZE = DATA.balance.boardSize;
   const MAX_ADS = DATA.balance.rewardedAdsPerDay;
+  const MAX_DAILY_RAIDS = DATA.balance.campaignDailyLimit || 8;
+  const MAX_ARCADE_RUNS = DATA.balance.arcadeDailyRuns || 3;
+  const MAX_CASCADES = DATA.balance.maxCascadesPerMove || 10;
   const $ = (selector, root = document) => root.querySelector(selector);
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   const number = (n) => Math.max(0, Math.floor(Number(n) || 0));
@@ -26,6 +29,22 @@
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   }
 
+  function createDailyState() {
+    return {
+      date: todayKey(), adClaims: 0, loginClaimed: false,
+      quests: Object.fromEntries(DATA.missions.map((mission) => [mission.id, 0])),
+      claimed: [], raidsPlayed: 0, arcadeRuns: 0
+    };
+  }
+
+  function createSpecialGrid() {
+    return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+  }
+
+  function wait(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  }
+
   function createDefaultSave() {
     const now = Date.now();
     return {
@@ -33,7 +52,7 @@
       updatedAt: now,
       resources: { ...DATA.balance.startingResources },
       energy: { value: DATA.balance.energyCap, updatedAt: now },
-      campaign: { unlocked: 1, wins: 0, totalMatches: 0 },
+      campaign: { unlocked: 1, wins: 0, totalMatches: 0, completed: false, stars: {} },
       buildings: { hq: 1, workshop: 1, hydro: 1, depot: 1 },
       heroes: {
         rhea: { unlocked: true, level: 1 },
@@ -41,7 +60,8 @@
         sana: { unlocked: false, level: 0 }
       },
       activeHero: "rhea",
-      daily: { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [], raidsPlayed: 0, arcadeRuns: 0 },
+      daily: createDailyState(),
+      arcade: { best: 0, totalWaves: 0 },
       productionAt: now,
       firstLaunch: true
     };
@@ -60,6 +80,8 @@
     out.campaign.wins = number(out.campaign.wins);
     out.campaign.totalMatches = number(out.campaign.totalMatches);
     out.campaign.completed = !!(raw.campaign && raw.campaign.completed) || (out.campaign.unlocked >= 30 && out.campaign.wins >= 30);
+    out.campaign.stars = { ...((raw.campaign && raw.campaign.stars) || {}) };
+    for (let level = 1; level <= 30; level += 1) out.campaign.stars[level] = clamp(number(out.campaign.stars[level]), 0, 3);
     out.buildings = { ...base.buildings, ...(raw.buildings || {}) };
     Object.keys(base.buildings).forEach((key) => { out.buildings[key] = clamp(number(out.buildings[key]) || 1, 1, 8); });
     out.energy = { ...base.energy, ...(raw.energy || {}) };
@@ -82,9 +104,7 @@
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
-    if (out.daily.date !== todayKey()) {
-      out.daily = { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [], raidsPlayed: 0, arcadeRuns: 0 };
-    }
+    if (out.daily.date !== todayKey()) out.daily = createDailyState();
     return out;
   }
 
@@ -424,8 +444,8 @@
           <div class="action-row">
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 ? "disabled" : ""}>Начать рейд · 1 энергия</button>
           </div>
-          <p class="footer-note">Доступно уровней: ${unlocked}. Рейдов сегодня: ${state.daily.raidsPlayed}/8.</p>
-        ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/3 запусков</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= 3 || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></section>` : ""}
+          <p class="footer-note">Доступно уровней: ${unlocked}. Рейдов сегодня: ${state.daily.raidsPlayed}/${MAX_DAILY_RAIDS}.</p>
+        ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= 3 || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></section>` : ""}
         </section>
       </main>`;
   }
@@ -496,6 +516,30 @@
     const boss = level % 5 === 0;
     const base = arcade ? 190 + (level - 1) * 34 : 150 + (level - 1) * 22;
     return Math.floor(base * (boss ? 1.8 : 1));
+  }
+
+  function specialLabel(type) {
+    return ({ row: "Горизонтальный заряд", column: "Вертикальный заряд", bomb: "Осколочная бомба", nova: "Энергетический импульс" })[type] || "";
+  }
+
+  function specialIcon(type) {
+    return ({ row: "↔", column: "↕", bomb: "✹", nova: "✦" })[type] || "";
+  }
+
+  function blastCells(type, row, col) {
+    const cells = [];
+    if (type === "row" || type === "nova") {
+      for (let c = 0; c < BOARD_SIZE; c += 1) cells.push([row, c]);
+    }
+    if (type === "column" || type === "nova") {
+      for (let r = 0; r < BOARD_SIZE; r += 1) cells.push([r, col]);
+    }
+    if (type === "bomb") {
+      for (let r = Math.max(0, row - 1); r <= Math.min(BOARD_SIZE - 1, row + 1); r += 1) {
+        for (let c = Math.max(0, col - 1); c <= Math.min(BOARD_SIZE - 1, col + 1); c += 1) cells.push([r, c]);
+      }
+    }
+    return cells;
   }
 
   function createTile() {
@@ -576,16 +620,18 @@
     return { matches, lines };
   }
 
-  function hasAnyMove(board) {
+  function hasAnyMove(board, specials = null) {
     for (let r = 0; r < BOARD_SIZE; r += 1) {
       for (let c = 0; c < BOARD_SIZE; c += 1) {
         if (c + 1 < BOARD_SIZE) {
+          if (specials && (specials[r][c] || specials[r][c + 1])) return true;
           [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
           const found = scanMatches(board).matches.size > 0;
           [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
           if (found) return true;
         }
         if (r + 1 < BOARD_SIZE) {
+          if (specials && (specials[r][c] || specials[r + 1][c])) return true;
           [board[r][c], board[r + 1][c]] = [board[r + 1][c], board[r][c]];
           const found = scanMatches(board).matches.size > 0;
           [board[r][c], board[r + 1][c]] = [board[r + 1][c], board[r][c]];
@@ -599,14 +645,14 @@
   function startArcade() {
     syncEnergy();
     if (!state.campaign.completed) return showToast("Сначала завершите все 30 миссий кампании.");
-    if (state.daily.arcadeRuns >= 3) return showToast("На сегодня доступно 3 запуска аркады.");
+    if (state.daily.arcadeRuns >= MAX_ARCADE_RUNS) return showToast("На сегодня доступно 3 запуска аркады.");
     if (state.energy.value < 1) return showToast("Недостаточно энергии.");
     state.energy.value -= 1;
     state.energy.updatedAt = Date.now();
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: 19, board: createPlayableBoard(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: 19, board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -621,7 +667,7 @@
       showToast("Недостаточно энергии. Она восстановится со временем.");
       return;
     }
-    if (state.daily.raidsPlayed >= 8) {
+    if (state.daily.raidsPlayed >= MAX_DAILY_RAIDS) {
       showToast("Лимит кампании на сегодня — 8 рейдов.");
       return;
     }
@@ -637,10 +683,13 @@
       maxHp: enemyHP(level),
       moves: DATA.balance.movesPerBattle,
       board: createPlayableBoard(),
+      specials: createSpecialGrid(),
       selected: null,
       resolving: false,
       skillUsed: false,
-      comboCount: 0
+      comboCount: 0,
+      bossPhaseTriggered: false,
+      arcade: false
     };
     saveGame(true);
     activeTab = "campaign";
@@ -656,16 +705,19 @@
     const boardMarkup = battle.board.map((row, r) => row.map((type, c) => {
       const data = DATA.tiles[type];
       const isSelected = battle.selected && battle.selected[0] === r && battle.selected[1] === c;
-      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""}" data-cell data-type="${type}" data-row="${r}" data-col="${c}" aria-label="${data.name}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span></button>`;
+      const special = battle.specials && battle.specials[r] && battle.specials[r][c];
+      const clearing = battle.clearing && battle.clearing.includes(r + "," + c);
+      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""} ${special ? "tile-special tile-special-" + special : ""} ${clearing ? "tile-clearing" : ""}" data-cell data-type="${type}" data-special="${special || ""}" data-row="${r}" data-col="${c}" aria-label="${data.name}${special ? ", " + specialLabel(special) : ""}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span>${special ? `<span class="special-mark" aria-hidden="true">${specialIcon(special)}</span>` : ""}</button>`;
     }).join("")).join("");
     return `
       <main class="screen battle-screen">
         <div class="battle-top"><button class="battle-back" data-action="leave-battle">← Выйти из боя</button><div class="battle-count">ХОДЫ: ${battle.moves}</div></div>
         <section class="battle-objective">
           <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow">${battle.arcade ? "АРКАДА · ВОЛНА " + battle.level : "Противник · рейд " + battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span style="width:${hpPercent}%"></span></div><div class="subtle">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
-          <span class="level-pill">${battle.level % 5 === 0 ? "БОСС" : "ЦЕЛЬ"}</span>
+          <span class="level-pill">${battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ"}</span>
         </section>
         <div class="board-wrap"><div class="board" aria-label="Игровое поле">${boardMarkup}</div>
+          <div class="battle-combo">Цепочка: <strong>${Math.max(0, number(battle.chainDepth))}</strong> · Усиленные фишки: <strong>${specialIcon("row")} ${specialLabel("row")} / ${specialIcon("bomb")} ${specialLabel("bomb")}</strong></div>
           <div class="board-legend">
             <span class="legend-item"><i class="legend-dot" style="--dot:#bd7b68"></i> Урон</span>
             <span class="legend-item"><i class="legend-dot" style="--dot:#8ca99a"></i> Детали</span>
@@ -678,7 +730,7 @@
           <button class="btn btn-secondary" data-action="hero-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
           <button class="btn btn-ghost" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Поставка</button>
         </div>
-        <p class="battle-tip">Меняйте местами соседние элементы. Собирайте от трёх одинаковых, чтобы атаковать и добывать ресурсы. Четыре и более в линии дают усиленный эффект.</p>
+        <p class="battle-tip">Свайпайте соседние фишки или нажимайте по очереди. Четыре в ряд создают заряд, пять — импульс, а T- и L-комбинации создают бомбу. Активированная особая фишка очищает большую область.</p>
       </main>`;
   }
 
@@ -690,7 +742,7 @@
   }
 
   function useHeroSkill() {
-    if (!battle || battle.skillUsed) return;
+    if (!battle || battle.resolving || battle.skillUsed) return;
     const skill = heroSkill(state.activeHero);
     if (skill.damage) {
       battle.hp = Math.max(0, battle.hp - skill.damage);
