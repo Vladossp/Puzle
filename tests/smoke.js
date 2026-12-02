@@ -22,6 +22,8 @@ assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the 
 assert.equal(data.buildings.length, 4, "four buildings are expected");
 assert.equal(data.heroes.length, 3, "three heroes are expected");
 assert.equal(data.missions.length, 5, "five daily missions are expected");
+assert.equal(data.achievements.length, 5, "five long-term achievements are expected");
+assert.deepEqual(data.achievements.map((achievement) => achievement.id), ["first_blood", "salvager", "sector_30", "star_hunter", "arcade_veteran"]);
 assert.deepEqual(data.missions.map((mission) => mission.id), ["win", "match", "upgrade", "special", "combo"]);
 assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
 assert.equal(data.balance.rewardedAdScrap, 45, "rewarded ad must grant 45 scrap");
@@ -62,6 +64,9 @@ assert.ok(app.includes("battle.specials[oldRow][oldCol] = newSpecial"), "special
 assert.ok(app.includes("battle.bossPhaseTriggered"), "boss second phase must be tracked");
 assert.ok(app.includes("state.campaign.stars[level]"), "campaign star scores must be persisted");
 assert.ok(app.includes("createDailyState()"), "daily tasks must reset from the configured mission list");
+assert.ok(app.includes("function achievementProgress(achievement)"), "achievement progress must be computed from saved statistics");
+assert.ok(app.includes("function claimAchievement(id)"), "achievements must have a claim handler");
+assert.ok(app.includes("state.achievements.claimed"), "achievement claims must be stored in saves");
 assert.ok(app.includes("swipeSuppressUntil"), "swipe must not suppress unrelated later clicks");
 assert.ok(app.includes("Math.min(24, elapsedCycles)"), "offline production must be capped at 24 cycles per catch-up");
 assert.ok(app.includes("cloud && (!local || cloud.updatedAt > local.updatedAt)"), "cloud save must load when no local save exists");
@@ -73,6 +78,7 @@ for (const tile of Object.values(data.tiles)) {
 }
 
 assert.ok(css.includes(".tile-special-bomb"), "special bomb tiles need a visual style");
+assert.ok(css.includes(".achievement-ready"), "completed achievements need a distinct state");
 assert.ok(css.includes(".tile-clearing"), "matched tiles need a clearing animation");
 assert.ok(css.includes("@keyframes tileFall"), "new tiles need a falling animation");
 assert.ok(!app.includes('[["22", "хода в рейде"]'), "rules must not show obsolete move count");
