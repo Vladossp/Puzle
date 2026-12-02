@@ -279,3 +279,32 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .skill-card{margin-top:8px}
 .nav{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(42px,auto)}
 @media(min-width:560px){.resident-grid,.world-route{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Player retention: clear next goal, personal chronicle and lightweight onboarding */
+.main-goal{margin:12px 0;padding:14px;border:1px solid rgba(193,226,139,.25);border-radius:17px;background:linear-gradient(135deg,rgba(193,226,139,.12),rgba(31,49,43,.96) 58%,rgba(26,39,37,.98));box-shadow:inset 3px 0 0 rgba(193,226,139,.35)}
+.goal-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.goal-progress-label{font-size:9px;color:var(--lime);font-weight:900}
+.main-goal h2{margin:7px 0 4px;font-size:16px;letter-spacing:-.03em}
+.main-goal p{margin:0 0 10px;color:var(--muted);font-size:10px;line-height:1.5}
+.goal-track{height:6px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.09);margin:10px 0 12px}
+.goal-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--lime),#e3d18c);transition:width .25s ease}
+.chronicle-hero{padding:16px;border:1px solid rgba(193,226,139,.22);border-radius:19px;background:radial-gradient(circle at 90% 8%,rgba(193,226,139,.16),transparent 32%),linear-gradient(145deg,#30483c,#1c2d2b)}
+.chronicle-hero h2{margin:7px 0;font-size:20px}
+.chronicle-hero>p{max-width:540px;color:var(--muted);font-size:10px;line-height:1.55}
+.chronicle-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:15px}
+.chronicle-stats>div{padding:9px 7px;border-radius:11px;background:rgba(8,18,16,.22)}
+.chronicle-stats strong,.chronicle-stats span{display:block}
+.chronicle-stats strong{font-size:17px;color:var(--gold)}
+.chronicle-stats span{margin-top:3px;color:var(--muted);font-size:8px;line-height:1.35}
+.chronicle-meta{margin-top:11px}
+.chronicle-timeline{display:grid;gap:8px}
+.chronicle-milestone{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:11px;border:1px solid var(--line);border-radius:14px;background:rgba(34,52,46,.78);opacity:.72}
+.chronicle-milestone.done{opacity:1;border-color:rgba(193,226,139,.28);background:linear-gradient(120deg,rgba(193,226,139,.09),rgba(34,52,46,.9))}
+.chronicle-marker{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.07);font-size:10px;font-weight:900;color:var(--muted)}
+.chronicle-milestone.done .chronicle-marker{background:rgba(193,226,139,.16);color:var(--lime)}
+.chronicle-milestone strong{font-size:10px}
+.chronicle-milestone p{margin:4px 0 0;color:var(--muted);font-size:8px;line-height:1.4}
+.chronicle-state{font-size:7px;color:var(--muted);white-space:nowrap}
+.chronicle-milestone.done .chronicle-state{color:var(--lime)}
+@media(max-width:375px){.chronicle-stats{gap:5px}.chronicle-stats>div{padding:8px 5px}.chronicle-milestone{grid-template-columns:28px minmax(0,1fr)}.chronicle-state{grid-column:2}}
