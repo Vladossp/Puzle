@@ -144,3 +144,12 @@ HTML5, CSS, JavaScript без фреймворков, VK Bridge 2.15.x. Для �
 
 - [VK Bridge — официальный репозиторий](https://github.com/VKCOM/vk-bridge)
 - [VK Bridge — npm package и версии](https://www.npmjs.com/package/@vkontakte/vk-bridge)
+
+
+## Survival expansion (December 2026)
+
+The current single-player build includes recruitable shelter residents assigned to buildings, six unlockable world regions, timed shelter-defense operations, upgradeable equipment with rarity tiers and duplicate dismantling, six-hour radio encounters with player choices, three hero skill trees, a weekly personal contribution operation, and prestige resets with permanent bonuses.
+
+The weekly operation is currently tracked locally per save. It is not a true shared community-wide event: that requires a backend service and a shared server-side progress counter. No personal data collection, PvP, or alliances are required by the current design.
+
+Old saves are migrated with defaults for all new systems. Prestige is optional and requires campaign completion, HQ level 8, and at least 45 campaign wins; it resets campaign/building/resource progress while retaining heroes, equipment, skills, residents, and collection.
