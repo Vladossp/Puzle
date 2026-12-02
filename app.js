@@ -446,7 +446,7 @@
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 || state.daily.raidsPlayed >= MAX_DAILY_RAIDS ? "disabled" : ""}>Начать рейд · 1 энергия</button>
           </div>
           <p class="footer-note">Доступно уровней: ${unlocked}. Рейдов сегодня: ${state.daily.raidsPlayed}/${MAX_DAILY_RAIDS}.</p>
-        ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= 3 || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></section>` : ""}
+        ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= MAX_ARCADE_RUNS || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></section>` : ""}
         </section>
       </main>`;
   }
@@ -646,14 +646,14 @@
   function startArcade() {
     syncEnergy();
     if (!state.campaign.completed) return showToast("Сначала завершите все 30 миссий кампании.");
-    if (state.daily.arcadeRuns >= MAX_ARCADE_RUNS) return showToast("На сегодня доступно 3 запуска аркады.");
+    if (state.daily.arcadeRuns >= MAX_ARCADE_RUNS) return showToast("На сегодня доступно не больше " + MAX_ARCADE_RUNS + " запусков аркады.");
     if (state.energy.value < 1) return showToast("Недостаточно энергии.");
     state.energy.value -= 1;
     state.energy.updatedAt = Date.now();
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: 19, board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle, board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -669,7 +669,7 @@
       return;
     }
     if (state.daily.raidsPlayed >= MAX_DAILY_RAIDS) {
-      showToast("Лимит кампании на сегодня — 8 рейдов.");
+      showToast("Лимит кампании на сегодня — " + MAX_DAILY_RAIDS + " рейдов.");
       return;
     }
     state.daily.raidsPlayed += 1;
@@ -1071,7 +1071,7 @@
       const next = level + 1;
       const enemy = DATA.enemies[(next - 1) % DATA.enemies.length];
       const hp = enemyHP(next, true);
-      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, 19 - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
       saveGame(true);
       render();
       showToast("Волна " + level + " пройдена. Следующая сильнее!");
