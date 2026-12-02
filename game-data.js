@@ -60,6 +60,16 @@ window.GAME_DATA = {
     {id:"scope",name:"Оптический прицел",slot:"Модуль",rarity:"Эпическое",icon:"◎",bonus:0.12,cost:{scrap:130,alloy:35},description:"+12% урона особых комбинаций"},
     {id:"medkit",name:"Тактическая аптечка",slot:"Модуль",rarity:"Редкое",icon:"+",bonus:0.06,cost:{food:100,alloy:15},description:"Медицинский комплект"}
   ],
+  modifiers: [
+    {id:"fog",name:"Густой туман",description:"На 2 хода меньше",moves:-2,hp:1,reward:1.12},
+    {id:"armored",name:"Бронированная цель",description:"Противник прочнее на 18%",moves:0,hp:1.18,reward:1.2},
+    {id:"supply",name:"Окно снабжения",description:"Дополнительные припасы за рейд",moves:0,hp:1,reward:1.25}
+  ],
+  seasonGoals: [
+    {id:"wins5",target:5,reward:{coins:100,scrap:80}},
+    {id:"wins10",target:10,reward:{alloy:60,coins:150}},
+    {id:"wins20",target:20,reward:{alloy:100,coins:250}}
+  ],
   expeditions: [
     {id:"outskirts",name:"Заросшие окраины",danger:"Низкая",requirement:1,reward:{scrap:75,food:35,coins:30},description:"Осмотрите заброшенные склады."},
     {id:"station",name:"Старая станция",danger:"Средняя",requirement:5,reward:{scrap:100,alloy:25,coins:55},description:"Обыщите вагоны и тоннели."},
