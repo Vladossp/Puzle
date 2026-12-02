@@ -1567,7 +1567,8 @@
     state.campaign = { unlocked: 1, wins: 0, totalMatches: 0, completed: false, stars: {} };
     state.buildings = { hq: 1, workshop: 1, hydro: 1, depot: 1 };
     state.energy = { value: DATA.balance.energyCap, updatedAt: Date.now() };
-    state.daily = createDailyState(); state.raidPasses = 0;
+    const dailyDefaults = createDailyState();
+    state.daily = { ...state.daily, quests: dailyDefaults.quests, claimed: [], raidsPlayed: 0, arcadeRuns: 0 };
     state.expeditions = { claimed: [], active: null }; state.world.claimed = [];
     state.defense.active = null; state.radio.active = null;
     state.globalOperation = { week: currentWeekKey(), progress: 0, claimed: false };
