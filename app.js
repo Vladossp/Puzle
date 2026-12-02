@@ -1256,11 +1256,13 @@
   }
 
   function onClick(event) {
-    if (Date.now() < swipeSuppressUntil) {
+    const clickedCell = event.target.closest("[data-cell]");
+    if (clickedCell && Date.now() < swipeSuppressUntil) {
+      swipeSuppressUntil = 0;
       event.preventDefault();
       return;
     }
-    const cell = event.target.closest("[data-cell]");
+    const cell = clickedCell;
     if (cell) {
       tapTile(number(cell.dataset.row), number(cell.dataset.col));
       return;
