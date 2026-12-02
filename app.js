@@ -41,7 +41,7 @@
         sana: { unlocked: false, level: 0 }
       },
       activeHero: "rhea",
-      daily: { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [] },
+      daily: { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [], raidsPlayed: 0, arcadeRuns: 0 },
       productionAt: now,
       firstLaunch: true
     };
@@ -74,12 +74,15 @@
     out.daily = { ...base.daily, ...(raw.daily || {}) };
     out.daily.quests = { ...base.daily.quests, ...((raw.daily && raw.daily.quests) || {}) };
     out.daily.claimed = Array.isArray(out.daily.claimed) ? out.daily.claimed : [];
+    out.daily.raidsPlayed = number(out.daily.raidsPlayed);
+    out.daily.arcadeRuns = number(out.daily.arcadeRuns);
+    out.arcade = { best: number(raw.arcade && raw.arcade.best), totalWaves: number(raw.arcade && raw.arcade.totalWaves) };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
     if (out.daily.date !== todayKey()) {
-      out.daily = { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [] };
+      out.daily = { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [], raidsPlayed: 0, arcadeRuns: 0 };
     }
     return out;
   }
@@ -420,7 +423,8 @@
           <div class="action-row">
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 ? "disabled" : ""}>Начать рейд · 1 энергия</button>
           </div>
-          <p class="footer-note">Доступно уровней: ${unlocked}. Следующая территория откроется после победы.</p>
+          <p class="footer-note">Доступно уровней: ${unlocked}. Рейдов сегодня: ${state.daily.raidsPlayed}/8. После завершения 30-го сектора откроется бесконечная аркада.</p>
+          ${state.campaign.completed ? `<div class="arcade-unlock"><div><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить личный рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/3 запусков</div></div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= 3 || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></div>` : ""}
         </section>
       </main>`;
   }
@@ -487,9 +491,10 @@
       </article>`;
   }
 
-  function enemyHP(level) {
+  function enemyHP(level, arcade = false) {
     const boss = level % 5 === 0;
-    return Math.floor((95 + (level - 1) * 12) * (boss ? 1.45 : 1));
+    const base = arcade ? 190 + (level - 1) * 34 : 150 + (level - 1) * 22;
+    return Math.floor(base * (boss ? 1.8 : 1));
   }
 
   function createTile() {
@@ -590,7 +595,7 @@
     return false;
   }
 
-  function startBattle(level = selectedLevel) {
+  function startArcade() {\n    syncEnergy();\n    if (!state.campaign.completed) return showToast("Сначала завершите все 30 миссий кампании.");\n    if (state.daily.arcadeRuns >= 3) return showToast("На сегодня доступно 3 запуска аркады.");\n    if (state.energy.value < 1) return showToast("Недостаточно энергии.");\n    state.energy.value -= 1; state.energy.updatedAt = Date.now(); state.daily.arcadeRuns += 1;\n    const level = 1; const enemy = DATA.enemies[0]; const hp = enemyHP(level, true);\n    battle = { level, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: 19, board: createPlayableBoard(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true };\n    saveGame(true); render();\n  }\n\n  function startBattle(level = selectedLevel) {
     syncEnergy();
     if (level > state.campaign.unlocked) {
       showToast("Сначала завершите предыдущий рейд.");
@@ -636,7 +641,7 @@
       <main class="screen">
         <div class="battle-top"><button class="battle-back" data-action="leave-battle">← Выйти из боя</button><div class="battle-count">ХОДЫ: ${battle.moves}</div></div>
         <section class="battle-objective">
-          <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow">Противник · рейд ${battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span style="width:${hpPercent}%"></span></div><div class="subtle">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
+          <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow">${battle.arcade ? "АРКАДА · ВОЛНА " + battle.level : "Противник · рейд " + battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span style="width:${hpPercent}%"></span></div><div class="subtle">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
           <span class="level-pill">${battle.level % 5 === 0 ? "БОСС" : "ЦЕЛЬ"}</span>
         </section>
         <div class="board-wrap"><div class="board" aria-label="Игровое поле">${boardMarkup}</div>
@@ -916,7 +921,7 @@
     battle = null;
     saveGame(true);
     render();
-    showModal("Отряд отступил", "Ходы закончились, но разведка сохранила маршрут. Пополните энергию и попробуйте ещё раз.", "↻",
+    showModal(wasArcade ? "Оборона завершена" : "Отряд отступил", wasArcade ? "Вы продержались до волны " + level + ". Подготовьте отряд и попробуйте побить рекорд." : "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
       [["0", "награда"], ["1", "энергия за попытку"]],
       [{ text: "Повторить рейд", action: "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
   }
@@ -928,7 +933,7 @@
     saveGame(true);
     selectedLevel = level;
     render();
-    showToast("Рейд прерван. Энергия за попытку не возвращается.");
+    showToast(wasArcade ? "Аркада завершена. Результат сохранён." : "Рейд прерван. Энергия за попытку не возвращается.");
   }
 
   function showModal(title, message, emblem, rewards, actions) {
@@ -994,7 +999,7 @@
     render();
   }
 
-  function onClick(event) {
+  let swipeHandled = false;\n  function installSwipeControls() {\n    let start = null;\n    document.addEventListener("pointerdown", (event) => {\n      const cell = event.target.closest("[data-cell]"); if (!cell || !battle || battle.resolving) return;\n      start = { x: event.clientX, y: event.clientY, row: number(cell.dataset.row), col: number(cell.dataset.col), id: event.pointerId };\n    }, { passive: true });\n    document.addEventListener("pointerup", (event) => {\n      if (!start || !battle) { start = null; return; }\n      const dx = event.clientX - start.x, dy = event.clientY - start.y;\n      if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) { start = null; return; }\n      const row = start.row + (Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 1 : -1) : 0);\n      const col = start.col + (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : 0);\n      if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) { swipeHandled = true; tapTile(start.row, start.col); tapTile(row, col); }\n      start = null;\n    }, { passive: true });\n  }\n\n  function onClick(event) {\n    if (swipeHandled) { swipeHandled = false; return; }
     const cell = event.target.closest("[data-cell]");
     if (cell) {
       tapTile(number(cell.dataset.row), number(cell.dataset.col));
@@ -1015,7 +1020,7 @@
       case "reward-ad": showRewardedAd(); break;
       case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
       case "select-level": selectedLevel = number(actionNode.dataset.level); render(); break;
-      case "start-battle": startBattle(selectedLevel); break;
+      case "start-battle": startBattle(selectedLevel); break;\n      case "start-arcade": startArcade(); break;
       case "leave-battle": leaveBattle(); break;
       case "hero-skill": useHeroSkill(); break;
       case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
@@ -1052,7 +1057,7 @@
     syncEnergy();
     syncProduction();
     saveGame(true);
-    document.addEventListener("click", onClick);
+    document.addEventListener("click", onClick);\n    installSwipeControls();
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") saveGame(true);
       else {
