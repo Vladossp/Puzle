@@ -55,15 +55,15 @@
     out.updatedAt = number(raw.updatedAt) || Date.now();
     out.resources = { ...base.resources, ...(raw.resources || {}) };
     Object.keys(base.resources).forEach((key) => { out.resources[key] = number(out.resources[key]); });
-    out.energy = { ...base.energy, ...(raw.energy || {}) };
-    out.energy.value = clamp(number(out.energy.value), 0, energyCap(out));
-    out.energy.updatedAt = number(out.energy.updatedAt) || Date.now();
     out.campaign = { ...base.campaign, ...(raw.campaign || {}) };
     out.campaign.unlocked = clamp(number(out.campaign.unlocked) || 1, 1, 30);
     out.campaign.wins = number(out.campaign.wins);
     out.campaign.totalMatches = number(out.campaign.totalMatches);
     out.buildings = { ...base.buildings, ...(raw.buildings || {}) };
     Object.keys(base.buildings).forEach((key) => { out.buildings[key] = clamp(number(out.buildings[key]) || 1, 1, 8); });
+    out.energy = { ...base.energy, ...(raw.energy || {}) };
+    out.energy.value = clamp(number(out.energy.value), 0, energyCap(out));
+    out.energy.updatedAt = number(out.energy.updatedAt) || Date.now();
     out.heroes = { ...base.heroes, ...(raw.heroes || {}) };
     Object.keys(base.heroes).forEach((key) => {
       const current = raw.heroes && raw.heroes[key] ? raw.heroes[key] : base.heroes[key];
