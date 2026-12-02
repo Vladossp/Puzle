@@ -249,3 +249,6 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .collection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-card{text-align:center;display:grid;justify-items:center;gap:6px}.collection-card>div{font-size:26px;color:var(--gold)}.collection-card strong{font-size:24px}.collection-card span{font-size:10px;font-weight:900}.collection-card small{color:var(--muted);font-size:8px;line-height:1.4}
 @media(min-width:560px){.equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.tile-fall{animation:tileDrop .28s cubic-bezier(.2,.75,.25,1) both}.tile-clearing{filter:brightness(1.6) saturate(1.2)}@keyframes tileDrop{0%{opacity:.2;transform:translateY(-28px) scale(.88)}65%{opacity:1;transform:translateY(3px) scale(1.025)}100%{transform:translateY(0) scale(1)}}}
+
+.enemy-avatar.enemy-hit{animation:enemyImpact .3s ease-out}
+@keyframes enemyImpact{0%{transform:translateX(0) scale(1);filter:brightness(1)}25%{transform:translateX(-4px) scale(1.08);filter:brightness(1.9) saturate(1.5)}55%{transform:translateX(3px) scale(.98)}100%{transform:translateX(0) scale(1);filter:brightness(1)}}
