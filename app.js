@@ -924,6 +924,7 @@
     if (battle && cascades >= MAX_CASCADES && scanMatches(battle.board).matches.size) {
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
+      battle.animateNextRender = true;
       showToast("Цепочка стабилизирована после предельного числа каскадов.");
     }
     if (battle && cascades >= 2) updateQuest("combo", 1);
@@ -1245,7 +1246,7 @@
     render();
   }
 
-  let swipeSuppressUntil = 0;
+  let suppressedSwipeClick = null;
   function installSwipeControls() {
     let start = null;
     document.addEventListener("pointerdown", (event) => {
@@ -1261,7 +1262,7 @@
       const row = start.row + (vertical ? (dy > 0 ? 1 : -1) : 0);
       const col = start.col + (vertical ? 0 : (dx > 0 ? 1 : -1));
       if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
-        swipeSuppressUntil = Date.now() + 350;
+        suppressedSwipeClick = { row: start.row, col: start.col };
         tapTile(start.row, start.col);
         tapTile(row, col);
       }
@@ -1272,10 +1273,15 @@
 
   function onClick(event) {
     const clickedCell = event.target.closest("[data-cell]");
-    if (clickedCell && Date.now() < swipeSuppressUntil) {
-      swipeSuppressUntil = 0;
-      event.preventDefault();
-      return;
+    if (suppressedSwipeClick) {
+      const suppress = clickedCell &&
+        number(clickedCell.dataset.row) === suppressedSwipeClick.row &&
+        number(clickedCell.dataset.col) === suppressedSwipeClick.col;
+      suppressedSwipeClick = null;
+      if (suppress) {
+        event.preventDefault();
+        return;
+      }
     }
     const cell = clickedCell;
     if (cell) {
