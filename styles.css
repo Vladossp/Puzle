@@ -235,3 +235,17 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .achievement-ready{border-color:rgba(193,226,139,.34);box-shadow:inset 3px 0 0 rgba(193,226,139,.46)}
 .achievement-ready .mission-name{color:var(--lime)}
 .achievement-list{margin-bottom:4px}
+
+.screen{padding-bottom:135px}
+.nav{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(42px,auto)}
+.expedition-map,.equipment-grid,.collection-grid{display:grid;gap:10px}
+.expedition-node,.equipment-card,.collection-card{padding:12px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#293e36,#1b2c2a)}
+.expedition-node{display:flex;align-items:center;gap:9px}.expedition-node.locked{opacity:.52}
+.expedition-icon,.equipment-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:12px;background:rgba(193,226,139,.11);color:var(--lime);font-size:20px}
+.expedition-copy{min-width:0;flex:1}.expedition-copy strong,.equipment-card strong{display:block;font-size:10px}.expedition-copy span,.expedition-copy small,.equipment-card small{display:block;color:var(--muted);font-size:8px;line-height:1.4;margin-top:4px}.expedition-copy p{margin:5px 0;color:var(--muted);font-size:8px}
+.equipped-list{display:grid;gap:6px;margin-top:9px}.equipped-list>div{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:9px;background:rgba(255,255,255,.04);font-size:9px}.equipped-list span{color:var(--muted)}
+.equipment-card{display:grid;gap:7px}.rarity{color:var(--gold);font-size:8px;font-weight:900;text-transform:uppercase}
+.event-boss{padding:17px;border:1px solid rgba(223,129,117,.25);border-radius:19px;background:radial-gradient(circle at 85% 15%,rgba(201,109,97,.2),transparent 30%),linear-gradient(145deg,#3b3330,#202e2b)}.boss-art{float:right;font-size:46px}.event-boss h2{margin:7px 0;font-size:20px}.event-boss p{color:var(--muted);font-size:10px;line-height:1.5}
+.collection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.collection-card{text-align:center;display:grid;justify-items:center;gap:6px}.collection-card>div{font-size:26px;color:var(--gold)}.collection-card strong{font-size:24px}.collection-card span{font-size:10px;font-weight:900}.collection-card small{color:var(--muted);font-size:8px;line-height:1.4}
+@media(min-width:560px){.equipment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.tile-fall{animation:tileDrop .28s cubic-bezier(.2,.75,.25,1) both}.tile-clearing{filter:brightness(1.6) saturate(1.2)}@keyframes tileDrop{0%{opacity:.2;transform:translateY(-28px) scale(.88)}65%{opacity:1;transform:translateY(3px) scale(1.025)}100%{transform:translateY(0) scale(1)}}}
