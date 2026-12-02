@@ -2,7 +2,7 @@ window.GAME_DATA = {
   version: 1,
   balance: {
     boardSize: 7,
-    movesPerBattle: 22,
+    movesPerBattle: 19,\n    campaignDailyLimit: 8,\n    arcadeDailyRuns: 3,
     energyCap: 5,
     energyRegenMs: 20 * 60 * 1000,
     hydroProductionMs: 45 * 60 * 1000,
