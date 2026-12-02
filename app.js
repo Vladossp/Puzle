@@ -64,7 +64,7 @@
       arcade: { best: 0, totalWaves: 0 },
       achievements: { claimed: [] },
       armory: { owned: [], equipped: {} }, expeditions: { claimed: [] },
-      collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false },
+      collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false }, season: { claimed: [] },
       productionAt: now,
       firstLaunch: true
     };
@@ -108,6 +108,7 @@
     out.expeditions = { claimed: Array.isArray(raw.expeditions && raw.expeditions.claimed) ? raw.expeditions.claimed : [] };
     out.collection = { blueprints: number(raw.collection && raw.collection.blueprints), artifacts: number(raw.collection && raw.collection.artifacts) };
     out.event = { week: String(raw.event && raw.event.week || ""), bossDamage: number(raw.event && raw.event.bossDamage), claimed: !!(raw.event && raw.event.claimed) };
+    out.season = { claimed: Array.isArray(raw.season && raw.season.claimed) ? raw.season.claimed : [] };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
@@ -723,13 +724,17 @@
     state.energy.value -= 1;
     if (state.energy.value < energyCap()) state.energy.updatedAt = Date.now();
     const enemy = DATA.enemies[(level - 1) % DATA.enemies.length];
+    const modifier = DATA.modifiers[(level - 1) % DATA.modifiers.length];
+    const modifiedHp = Math.floor(enemyHP(level) * modifier.hp);
     battle = {
       level,
       enemy: enemy.name,
       enemyIcon: enemy.icon,
-      hp: enemyHP(level),
-      maxHp: enemyHP(level),
-      moves: DATA.balance.movesPerBattle,
+      modifier,
+      rewardMultiplier: modifier.reward,
+      hp: modifiedHp,
+      maxHp: modifiedHp,
+      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves),
       board: createPlayableBoard(),
       specials: createSpecialGrid(),
       selected: null,
@@ -781,7 +786,7 @@
           <button class="btn btn-secondary" data-action="hero-skill" id="battle-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
           <button class="btn btn-ghost" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Поставка</button>
         </div>
-        <p class="battle-tip">Свайпайте соседние фишки или нажимайте по очереди. Четыре в ряд создают заряд, пять — импульс, а T- и L-комбинации создают бомбу. Активированная особая фишка очищает большую область.</p>
+        <p class="battle-tip"><strong>${battle.modifier ? battle.modifier.name + ": " + battle.modifier.description + ". " : ""}</strong>Свайпайте соседние фишки или нажимайте по очереди. Четыре в ряд создают заряд, пять — импульс, а T- и L-комбинации создают бомбу.</p>
       </main>`;
   }
 
@@ -1151,10 +1156,10 @@
     state.campaign.stars[level] = Math.max(previousStars, stars);
     const starBonus = improvedStars ? (stars - previousStars) * 10 : 0;
     const reward = {
-      scrap: 55 + level * 7,
-      food: 35 + level * 5,
-      alloy: 20 + level * 3,
-      coins: 45 + level * 8 + starBonus
+      scrap: Math.floor((55 + level * 7) * (battle.rewardMultiplier || 1)),
+      food: Math.floor((35 + level * 5) * (battle.rewardMultiplier || 1)),
+      alloy: Math.floor((20 + level * 3) * (battle.rewardMultiplier || 1)),
+      coins: Math.floor((45 + level * 8 + starBonus) * (battle.rewardMultiplier || 1))
     };
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
@@ -1346,8 +1351,9 @@
   function renderArmory(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">${["Оружие","Броня","Модуль"].map(s=>{const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]);return `<div><span>${s}</span><strong>${x?x.name:"Пусто"}</strong></div>`;}).join("")}</div></section><section class="equipment-grid">${DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),eq=state.armory.equipped[x.slot]===x.id;return `<article class="equipment-card"><div class="equipment-icon">${x.icon}</div><span class="rarity">${x.rarity}</span><strong>${x.name}</strong><small>${x.slot} · ${x.description}</small><div class="building-cost">${own?"В коллекции":costMarkup(x.cost)}</div><button class="btn btn-small ${eq?"btn-secondary":"btn-primary"}" data-action="${own?"equip-equipment":"buy-equipment"}" data-id="${x.id}" ${eq||(!own&&!canAfford(x.cost))?"disabled":""}>${eq?"Экипировано":own?"Надеть":"Создать"}</button></article>`;}).join("")}</section></main>`;}
   function buyEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||state.armory.owned.includes(id))return;if(!spend(x.cost))return showToast("Не хватает материалов.");state.armory.owned.push(id);state.armory.equipped[x.slot]=id;saveGame(true);render();showToast(x.name+" изготовлен и экипирован.");}
   function equipEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||!state.armory.owned.includes(id))return;state.armory.equipped[x.slot]=id;saveGame(true);render();showToast("Снаряжение обновлено.");}
-  function renderEvents(){ensureEventWeek();const t=1200,p=Math.min(t,state.event.bossDamage);return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Ограниченные операции</div><h1>События</h1></div><div class="level-pill">НЕДЕЛЯ</div></div><section class="event-boss"><div class="boss-art">☣</div><div class="eyebrow">ЕЖЕНЕДЕЛЬНЫЙ БОСС</div><h2>Титан заражённых</h2><p>Наносите урон в рейдах. Вклад обновляется каждую неделю.</p><div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(p/t*100)}%"></span></div><small>${fmt(p)} / ${fmt(t)}</small></div><div class="building-cost">Награда: 120 жетонов · 70 сплава · 2 артефакта</div><button class="btn btn-primary btn-block" data-action="claim-event" ${p<t||state.event.claimed?"disabled":""}>${state.event.claimed?"Получено":"Забрать награду"}</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Сезонная операция</div><h2>Возвращение к источнику</h2><p class="subtle">Собирайте чертежи за победы и артефакты за боссов. Сезонные этапы будут расширяться.</p><div class="hero-stats"><div class="hero-stat"><strong>${state.collection.blueprints}</strong><span>чертежей</span></div><div class="hero-stat"><strong>${state.collection.artifacts}</strong><span>артефактов</span></div><div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед</span></div></div></section></main>`;}
+  function renderEvents(){ensureEventWeek();const t=1200,p=Math.min(t,state.event.bossDamage);return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Ограниченные операции</div><h1>События</h1></div><div class="level-pill">НЕДЕЛЯ</div></div><section class="event-boss"><div class="boss-art">☣</div><div class="eyebrow">ЕЖЕНЕДЕЛЬНЫЙ БОСС</div><h2>Титан заражённых</h2><p>Наносите урон в рейдах. Вклад обновляется каждую неделю.</p><div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(p/t*100)}%"></span></div><small>${fmt(p)} / ${fmt(t)}</small></div><div class="building-cost">Награда: 120 жетонов · 70 сплава · 2 артефакта</div><button class="btn btn-primary btn-block" data-action="claim-event" ${p<t||state.event.claimed?"disabled":""}>${state.event.claimed?"Получено":"Забрать награду"}</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Сезонная операция</div><h2>Возвращение к источнику</h2><p class="subtle">Выполняйте этапы кампании, собирайте припасы и пополняйте архив находок.</p><div class="mission-list">${DATA.seasonGoals.map(g=>{const done=state.campaign.wins>=g.target,claimed=state.season.claimed.includes(g.id);return `<article class="mission"><div class="mission-head"><div class="mission-name">${g.target} побед в кампании</div><div class="mission-reward">${Object.entries(g.reward).map(([k,v])=>v+" "+({coins:"жет.",scrap:"дет.",alloy:"спл."}[k])).join(" · ")}</div></div><div class="mission-progress"><div class="progress-track"><span style="width:${Math.min(100,Math.round(state.campaign.wins/g.target*100))}%"></span></div><small>${Math.min(g.target,state.campaign.wins)}/${g.target}</small></div><button class="btn btn-small ${done&&!claimed?"btn-primary":"btn-secondary"}" data-action="claim-season" data-id="${g.id}" ${!done||claimed?"disabled":""}>${claimed?"Получено":"Забрать"}</button></article>`;}).join("")}</div><div class="hero-stats"><div class="hero-stat"><strong>${state.collection.blueprints}</strong><span>чертежей</span></div><div class="hero-stat"><strong>${state.collection.artifacts}</strong><span>артефактов</span></div><div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед</span></div></div></section></main>`;}
   function claimEvent(){ensureEventWeek();if(state.event.bossDamage<1200||state.event.claimed)return;state.resources.coins+=120;state.resources.alloy+=70;state.collection.artifacts+=2;state.event.claimed=true;saveGame(true);render();showToast("Еженедельная награда получена!");}
+  function claimSeason(id){const g=DATA.seasonGoals.find(x=>x.id===id);if(!g||state.campaign.wins<g.target||state.season.claimed.includes(id))return;Object.entries(g.reward).forEach(([k,v])=>state.resources[k]+=v);state.season.claimed.push(id);saveGame(true);render();showToast("Этап сезонной операции завершён!");}
   function renderCollection(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Найденное за стенами</div><h1>Коллекция</h1></div></div><section class="collection-grid"><article class="collection-card"><div>▤</div><strong>${state.collection.blueprints}</strong><span>Чертежи</span><small>Находки для будущих улучшений убежища.</small></article><article class="collection-card"><div>✧</div><strong>${state.collection.artifacts}</strong><span>Артефакты</span><small>Редкие трофеи за боссов и экспедиции.</small></article></section><section class="panel panel-pad" style="margin-top:12px"><div class="equipped-list"><div><span>Секторов открыто</span><strong>${state.campaign.unlocked}/30</strong></div><div><span>Экспедиций пройдено</span><strong>${state.expeditions.claimed.length}/5</strong></div></div></section></main>`;}
   function claimBlueprint(){state.collection.blueprints++;saveGame(true);render();}
 
@@ -1448,6 +1454,7 @@
       case "equip-equipment": equipEquipment(actionNode.dataset.id); break;
       case "claim-expedition": claimExpedition(actionNode.dataset.id); break;
       case "claim-event": claimEvent(); break;
+      case "claim-season": claimSeason(actionNode.dataset.id); break;
       case "select-hero": selectHero(actionNode.dataset.id); break;
       case "claim-mission": claimMission(actionNode.dataset.id); break;
       case "claim-achievement": claimAchievement(actionNode.dataset.id); break;
