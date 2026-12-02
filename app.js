@@ -62,6 +62,7 @@
       activeHero: "rhea",
       daily: createDailyState(),
       arcade: { best: 0, totalWaves: 0 },
+      achievements: { claimed: [] },
       productionAt: now,
       firstLaunch: true
     };
@@ -100,6 +101,7 @@
     out.daily.raidsPlayed = number(out.daily.raidsPlayed);
     out.daily.arcadeRuns = number(out.daily.arcadeRuns);
     out.arcade = { best: number(raw.arcade && raw.arcade.best), totalWaves: number(raw.arcade && raw.arcade.totalWaves) };
+    out.achievements = { claimed: Array.isArray(raw.achievements && raw.achievements.claimed) ? raw.achievements.claimed.filter((id) => DATA.achievements.some((item) => item.id === id)) : [] };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
@@ -491,6 +493,8 @@
           <div class="daily-symbol">✦</div><div class="daily-copy"><strong>Ежедневная цель</strong><span>Выполняйте задачи, чтобы получать жетоны и материалы.</span></div>
         </section>
         <section class="mission-list">${DATA.missions.map((mission) => renderMission(mission)).join("")}</section>
+        <div class="building-head achievement-heading"><div><div class="eyebrow">Долгосрочный прогресс</div><h2>Достижения</h2></div><div class="subtle">${state.achievements.claimed.length}/${DATA.achievements.length} получено</div></div>
+        <section class="mission-list achievement-list">${DATA.achievements.map((achievement) => renderAchievement(achievement)).join("")}</section>
         <section class="panel panel-pad" style="margin-top:12px">
           <div class="eyebrow">Поддержка с воздуха</div>
           <h2 style="margin:5px 0">Рекламная поставка</h2>
@@ -510,6 +514,28 @@
         <p class="subtle" style="margin-top:4px">${mission.description}</p>
         <div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(progress / mission.target * 100)}%"></span></div><small>${progress}/${mission.target}</small></div>
         <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-small ${done && !claimed ? "btn-primary" : "btn-secondary"}" data-action="claim-mission" data-id="${mission.id}" ${!done || claimed ? "disabled" : ""}>${claimed ? "Получено" : "Забрать"}</button></div>
+      </article>`;
+  }
+
+  function achievementProgress(achievement) {
+    if (achievement.id === "first_blood") return Math.min(1, state.campaign.wins);
+    if (achievement.id === "salvager") return state.campaign.totalMatches;
+    if (achievement.id === "sector_30") return state.campaign.completed ? 1 : 0;
+    if (achievement.id === "star_hunter") return Object.values(state.campaign.stars).reduce((sum, value) => sum + number(value), 0);
+    if (achievement.id === "arcade_veteran") return state.arcade.best;
+    return 0;
+  }
+
+  function renderAchievement(achievement) {
+    const progress = clamp(achievementProgress(achievement), 0, achievement.target);
+    const claimed = state.achievements.claimed.includes(achievement.id);
+    const done = progress >= achievement.target;
+    return `
+      <article class="mission achievement ${done ? "achievement-ready" : ""}">
+        <div class="mission-head"><div class="mission-name">${achievement.title}</div><div class="mission-reward">${achievement.rewardText}</div></div>
+        <p class="subtle" style="margin-top:4px">${achievement.description}</p>
+        <div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(progress / achievement.target * 100)}%"></span></div><small>${fmt(progress)}/${fmt(achievement.target)}</small></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-small ${done && !claimed ? "btn-primary" : "btn-secondary"}" data-action="claim-achievement" data-id="${achievement.id}" ${!done || claimed ? "disabled" : ""}>${claimed ? "Получено" : done ? "Забрать" : "В процессе"}</button></div>
       </article>`;
   }
 
@@ -1076,6 +1102,20 @@
     showToast("Награда за задачу получена.");
   }
 
+  function claimAchievement(id) {
+    const achievement = DATA.achievements.find((item) => item.id === id);
+    if (!achievement || state.achievements.claimed.includes(id)) return;
+    if (achievementProgress(achievement) < achievement.target) return;
+    Object.keys(achievement.reward).forEach((key) => {
+      if (key === "coins") state.resources.coins += achievement.reward[key];
+      else state.resources[key] = number(state.resources[key]) + achievement.reward[key];
+    });
+    state.achievements.claimed.push(id);
+    saveGame(true);
+    render();
+    showToast("Достижение получено: " + achievement.title + ".");
+  }
+
   function winBattle() {
     if (!battle) return;
     const level = battle.level;
@@ -1311,6 +1351,7 @@
       case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
       case "select-hero": selectHero(actionNode.dataset.id); break;
       case "claim-mission": claimMission(actionNode.dataset.id); break;
+      case "claim-achievement": claimAchievement(actionNode.dataset.id); break;
       case "close-modal": closeModal(); break;
       case "next-level":
         closeModal();
