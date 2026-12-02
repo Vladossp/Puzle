@@ -17,7 +17,8 @@ window.GAME_DATA = {
     ammo: { name: "Боеприпасы", icon: "🎯", css: "ammo", reward: null },
     scrap: { name: "Детали", icon: "⚙️", css: "scrap", reward: "scrap" },
     food: { name: "Провизия", icon: "🥫", css: "food", reward: "food" },
-    alloy: { name: "Сплав", icon: "⬡", css: "alloy", reward: "alloy" }
+    alloy: { name: "Сплав", icon: "⬡", css: "alloy", reward: "alloy" },
+    energy: { name: "Энергоячейки", icon: "🔋", css: "energy", reward: "energy" }
   },
   buildings: [
     { id: "hq", name: "Штаб", icon: "⌂", description: "Укрепляет командование и увеличивает максимальный запас энергии.", baseCost: { scrap: 95, food: 55, alloy: 22 }, costScale: 1.58 },
