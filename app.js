@@ -63,6 +63,8 @@
       daily: createDailyState(),
       arcade: { best: 0, totalWaves: 0 },
       achievements: { claimed: [] },
+      armory: { owned: [], equipped: {} }, expeditions: { claimed: [] },
+      collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false },
       productionAt: now,
       firstLaunch: true
     };
@@ -102,6 +104,10 @@
     out.daily.arcadeRuns = number(out.daily.arcadeRuns);
     out.arcade = { best: number(raw.arcade && raw.arcade.best), totalWaves: number(raw.arcade && raw.arcade.totalWaves) };
     out.achievements = { claimed: Array.isArray(raw.achievements && raw.achievements.claimed) ? raw.achievements.claimed.filter((id) => DATA.achievements.some((item) => item.id === id)) : [] };
+    out.armory = { owned: Array.isArray(raw.armory && raw.armory.owned) ? raw.armory.owned.filter(id => DATA.equipment.some(x => x.id === id)) : [], equipped: { ...((raw.armory && raw.armory.equipped) || {}) } };
+    out.expeditions = { claimed: Array.isArray(raw.expeditions && raw.expeditions.claimed) ? raw.expeditions.claimed : [] };
+    out.collection = { blueprints: number(raw.collection && raw.collection.blueprints), artifacts: number(raw.collection && raw.collection.artifacts) };
+    out.event = { week: String(raw.event && raw.event.week || ""), bossDamage: number(raw.event && raw.event.bossDamage), claimed: !!(raw.event && raw.event.claimed) };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
@@ -351,7 +357,7 @@
       { id: "base", icon: "⌂", name: "Убежище" },
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
-      { id: "missions", icon: "☷", name: "Задачи" }
+      { id: "missions", icon: "☷", name: "Задачи" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"armory",icon:"⚒",name:"Арсенал"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
     ];
     return `<nav class="nav" aria-label="Основное меню">${tabs.map((tab) => `
       <button class="nav-btn ${activeTab === tab.id ? "active" : ""}" data-tab="${tab.id}">
@@ -900,14 +906,16 @@
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08);
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
       const heroMultiplier = state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1;
+      const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22;
       const chainDamage = cascades * 6;
-      const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier));
+      const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier));
       battle.hp = Math.max(0, battle.hp - damage);
       battle.lastDamage = damage;
       battle.comboCount += 1;
       if (triggered.size) updateQuest("special", triggered.size);
       state.campaign.totalMatches += 1;
+      state.event.bossDamage += damage;
       updateQuest("match", 1);
 
       clearSet.forEach((key) => {
@@ -985,6 +993,9 @@
     battle.specials[oldRow][oldCol] = newSpecial;
     battle.specials[row][col] = oldSpecial;
 
+    updateBattleFrame(true);
+    await wait(155);
+    if (!battle) return;
     const matches = scanMatches(battle.board).matches;
     const forcedSpecials = [];
     if (oldSpecial) forcedSpecials.push(row + "," + col);
@@ -1152,6 +1163,8 @@
     state.campaign.wins += 1;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
     if (level >= 30) state.campaign.completed = true;
+    state.collection.blueprints += Math.max(1, Math.floor(level / 8) + (level % 5 === 0 ? 2 : 0));
+    if (level % 5 === 0) state.collection.artifacts += 1;
     updateQuest("win", 1);
     battle = null;
     selectedLevel = Math.min(30, Math.max(level + 1, state.campaign.unlocked));
@@ -1246,20 +1259,17 @@
       let best = null;
       let bestDistance = Infinity;
       previousCells.forEach((old) => {
-        if (used.has(old.node) || old.col !== col || old.type !== type) return;
-        const distance = Math.abs(old.rect.top - rect.top);
+        if (used.has(old.node) || old.type !== type) return;
+        const dx = old.rect.left - rect.left, dy = old.rect.top - rect.top;
+        const distance = Math.sqrt(dx * dx + dy * dy);
         if (distance < bestDistance) { bestDistance = distance; best = old; }
       });
       if (best) {
         used.add(best.node);
-        const deltaY = best.rect.top - rect.top;
-        if (Math.abs(deltaY) > 2) {
-          node.style.transition = "none";
-          node.style.transform = "translateY(" + deltaY + "px)";
-          requestAnimationFrame(() => {
-            node.style.transition = "transform 220ms cubic-bezier(.2,.75,.25,1)";
-            node.style.transform = "";
-          });
+        const deltaX = best.rect.left - rect.left, deltaY = best.rect.top - rect.top;
+        if (Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2) {
+          node.style.transition = "none"; node.style.transform = "translate(" + deltaX + "px," + deltaY + "px) scale(.96)"; node.style.zIndex = "4";
+          requestAnimationFrame(() => { node.style.transition = "transform 260ms cubic-bezier(.2,.75,.25,1)"; node.style.transform = ""; setTimeout(() => { node.style.zIndex = ""; node.style.transition = ""; }, 280); });
         }
       } else {
         node.classList.add("tile-fall");
@@ -1319,8 +1329,23 @@
   }
 
 
+
+  function currentWeekKey(){const d=new Date(),y=new Date(d.getFullYear(),0,1);return d.getFullYear()+"-W"+Math.ceil((((d-y)/86400000)+y.getDay()+1)/7);}
+  function ensureEventWeek(){const k=currentWeekKey();if(state.event.week!==k)state.event={week:k,bossDamage:0,claimed:false};}
+  function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x&&slot==="Оружие"?1+x.bonus:1;}
+  function renderExpeditions(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">За пределами периметра</div><h1>Карта экспедиций</h1></div></div><section class="expedition-map">${DATA.expeditions.map((x,i)=>{const open=state.campaign.unlocked>=x.requirement,done=state.expeditions.claimed.includes(x.id);return `<article class="expedition-node ${open?"open":"locked"}"><div class="expedition-icon">${["⌖","▤","✚","ϟ","☣"][i]}</div><div class="expedition-copy"><strong>${x.name}</strong><span>${x.danger} опасность · сектор ${x.requirement}+</span><p>${x.description}</p><small>${costMarkup(x.reward)}</small></div><button class="btn btn-small ${done?"btn-secondary":"btn-primary"}" data-action="claim-expedition" data-id="${x.id}" ${!open||done?"disabled":""}>${done?"Пройдено":open?"Отправиться":"Закрыто"}</button></article>`;}).join("")}</section></main>`;}
+  function claimExpedition(id){const x=DATA.expeditions.find(i=>i.id===id);if(!x||state.expeditions.claimed.includes(id)||state.campaign.unlocked<x.requirement)return;Object.entries(x.reward).forEach(([k,v])=>state.resources[k]+=v);state.expeditions.claimed.push(id);if(id==="nest")state.collection.artifacts+=2;saveGame(true);render();showToast("Экспедиция завершена. Припасы доставлены!");}
+  function renderArmory(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">${["Оружие","Броня","Модуль"].map(s=>{const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]);return `<div><span>${s}</span><strong>${x?x.name:"Пусто"}</strong></div>`;}).join("")}</div></section><section class="equipment-grid">${DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),eq=state.armory.equipped[x.slot]===x.id;return `<article class="equipment-card"><div class="equipment-icon">${x.icon}</div><span class="rarity">${x.rarity}</span><strong>${x.name}</strong><small>${x.slot} · ${x.description}</small><div class="building-cost">${own?"В коллекции":costMarkup(x.cost)}</div><button class="btn btn-small ${eq?"btn-secondary":"btn-primary"}" data-action="${own?"equip-equipment":"buy-equipment"}" data-id="${x.id}" ${eq||(!own&&!canAfford(x.cost))?"disabled":""}>${eq?"Экипировано":own?"Надеть":"Создать"}</button></article>`;}).join("")}</section></main>`;}
+  function buyEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||state.armory.owned.includes(id))return;if(!spend(x.cost))return showToast("Не хватает материалов.");state.armory.owned.push(id);state.armory.equipped[x.slot]=id;saveGame(true);render();showToast(x.name+" изготовлен и экипирован.");}
+  function equipEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||!state.armory.owned.includes(id))return;state.armory.equipped[x.slot]=id;saveGame(true);render();showToast("Снаряжение обновлено.");}
+  function renderEvents(){ensureEventWeek();const t=1200,p=Math.min(t,state.event.bossDamage);return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Ограниченные операции</div><h1>События</h1></div><div class="level-pill">НЕДЕЛЯ</div></div><section class="event-boss"><div class="boss-art">☣</div><div class="eyebrow">ЕЖЕНЕДЕЛЬНЫЙ БОСС</div><h2>Титан заражённых</h2><p>Наносите урон в рейдах. Вклад обновляется каждую неделю.</p><div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(p/t*100)}%"></span></div><small>${fmt(p)} / ${fmt(t)}</small></div><div class="building-cost">Награда: 120 жетонов · 70 сплава · 2 артефакта</div><button class="btn btn-primary btn-block" data-action="claim-event" ${p<t||state.event.claimed?"disabled":""}>${state.event.claimed?"Получено":"Забрать награду"}</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Сезонная операция</div><h2>Возвращение к источнику</h2><p class="subtle">Собирайте чертежи за победы и артефакты за боссов. Сезонные этапы будут расширяться.</p><div class="hero-stats"><div class="hero-stat"><strong>${state.collection.blueprints}</strong><span>чертежей</span></div><div class="hero-stat"><strong>${state.collection.artifacts}</strong><span>артефактов</span></div><div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед</span></div></div></section></main>`;}
+  function claimEvent(){ensureEventWeek();if(state.event.bossDamage<1200||state.event.claimed)return;state.resources.coins+=120;state.resources.alloy+=70;state.collection.artifacts+=2;state.event.claimed=true;saveGame(true);render();showToast("Еженедельная награда получена!");}
+  function renderCollection(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Найденное за стенами</div><h1>Коллекция</h1></div></div><section class="collection-grid"><article class="collection-card"><div>▤</div><strong>${state.collection.blueprints}</strong><span>Чертежи</span><small>Находки для будущих улучшений убежища.</small></article><article class="collection-card"><div>✧</div><strong>${state.collection.artifacts}</strong><span>Артефакты</span><small>Редкие трофеи за боссов и экспедиции.</small></article></section><section class="panel panel-pad" style="margin-top:12px"><div class="equipped-list"><div><span>Секторов открыто</span><strong>${state.campaign.unlocked}/30</strong></div><div><span>Экспедиций пройдено</span><strong>${state.expeditions.claimed.length}/5</strong></div></div></section></main>`;}
+  function claimBlueprint(){state.collection.blueprints++;saveGame(true);render();}
+
   function render() {
     if (!state) return;
+    ensureEventWeek();
     syncEnergy();
     const produced = syncProduction();
     if (produced) saveGame();
@@ -1333,12 +1358,16 @@
     if (activeTab === "base") body = renderBase();
     else if (activeTab === "campaign") body = renderCampaign();
     else if (activeTab === "heroes") body = renderHeroes();
+    else if (activeTab === "expeditions") body = renderExpeditions();
+    else if (activeTab === "armory") body = renderArmory();
+    else if (activeTab === "events") body = renderEvents();
+    else if (activeTab === "collection") body = renderCollection();
     else body = renderMissions();
     app.innerHTML = renderHeader() + body + renderNav();
   }
 
   function setTab(tab) {
-    if (!["base", "campaign", "heroes", "missions"].includes(tab)) return;
+    if (!["base", "campaign", "heroes", "missions", "expeditions", "armory", "events", "collection"].includes(tab)) return;
     activeTab = tab;
     render();
   }
@@ -1407,6 +1436,10 @@
       case "leave-battle": leaveBattle(); break;
       case "hero-skill": useHeroSkill(); break;
       case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
+      case "buy-equipment": buyEquipment(actionNode.dataset.id); break;
+      case "equip-equipment": equipEquipment(actionNode.dataset.id); break;
+      case "claim-expedition": claimExpedition(actionNode.dataset.id); break;
+      case "claim-event": claimEvent(); break;
       case "select-hero": selectHero(actionNode.dataset.id); break;
       case "claim-mission": claimMission(actionNode.dataset.id); break;
       case "claim-achievement": claimAchievement(actionNode.dataset.id); break;
