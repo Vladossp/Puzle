@@ -9,13 +9,13 @@ const data = window.GAME_DATA;
 assert.ok(data, "window.GAME_DATA must be defined");
 assert.equal(data.balance.boardSize, 7, "board size must be 7");
 assert.equal(data.balance.movesPerBattle, 19, "campaign battles should have a tighter move limit");
-assert.equal(data.balance.campaignDailyLimit, 8, "campaign daily entry cap must be 8");
+assert.equal(data.balance.campaignDailyLimit, 0, "campaign should not have a separate daily entry cap");
 assert.equal(data.balance.arcadeDailyRuns, 3, "arcade daily run cap must be 3");
 assert.equal(data.balance.maxCascadesPerMove, 10, "cascade loop must have a finite cap");
 assert.equal(data.balance.bossPhaseThreshold, 0.5, "boss phase should trigger at half health");
 assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
 assert.equal(data.balance.energyCap, 5, "base energy cap must be 5");
-assert.equal(data.balance.energyRegenMs, 20 * 60 * 1000, "energy must regenerate every 20 minutes");
+assert.equal(data.balance.energyRegenMs, 30 * 60 * 1000, "energy must regenerate every 30 minutes");
 assert.equal(data.balance.hydroProductionMs, 45 * 60 * 1000, "hydroponics production interval must be 45 minutes");
 assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
 assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the energy meter");
@@ -31,7 +31,9 @@ assert.deepEqual(data.achievements.map((achievement) => achievement.id), ["first
 assert.deepEqual(data.missions.map((mission) => mission.id), ["win", "match", "upgrade", "special", "combo"]);
 assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
 assert.equal(data.balance.rewardedAdScrap, 45, "rewarded ad must grant 45 scrap");
-assert.equal(data.balance.rewardedAdEnergy, 2, "rewarded ad must grant two energy");
+assert.equal(data.balance.raidPassesPerAd, 1, "rewarded ad must grant one raid pass");
+assert.equal(data.balance.arcadeRewardMultiplier, 0.3, "arcade rewards must be reduced");
+assert.equal(data.balance.raidDamageCap, 0.15, "raid damage must be capped per move");
 
 for (const tile of Object.values(data.tiles)) {
   assert.ok(tile.name && tile.icon && tile.css, "each tile needs a name, icon and css class");
@@ -76,6 +78,11 @@ assert.ok(app.includes("function achievementProgress(achievement)"), "achievemen
 assert.ok(app.includes("function claimAchievement(id)"), "achievements must have a claim handler");
 assert.ok(app.includes("function renderExpeditions()"), "expeditions must render");
 assert.ok(app.includes("function renderArmory()"), "armory must render");
+assert.ok(app.includes("function startExpedition(id)"), "expeditions must use a timer");
+assert.ok(app.includes("function startCraft(id)"), "equipment must be crafted over time");
+assert.ok(app.includes("function arcadeRank(xp)"), "arcade must have persistent ranks");
+assert.ok(app.includes("modal-close"), "modal summaries must have a close button");
+assert.ok(app.includes("Math.min(rawDamage, Math.max(1, Math.floor(battle.maxHp"), "raid damage must be capped");
 assert.ok(app.includes("function renderEvents()"), "weekly boss must render");
 assert.ok(app.includes("function renderCollection()"), "collection must render");
 assert.ok(app.includes("function claimSeason(id)"), "seasonal milestones must be claimable");
