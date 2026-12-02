@@ -443,7 +443,7 @@
           </div>
           <div class="subtle">Победа приносит детали, провизию, сплав и жетоны. За поражение энергия не возвращается.</div>
           <div class="action-row">
-            <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 ? "disabled" : ""}>Начать рейд · 1 энергия</button>
+            <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 || state.daily.raidsPlayed >= MAX_DAILY_RAIDS ? "disabled" : ""}>Начать рейд · 1 энергия</button>
           </div>
           <p class="footer-note">Доступно уровней: ${unlocked}. Рейдов сегодня: ${state.daily.raidsPlayed}/${MAX_DAILY_RAIDS}.</p>
         ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= 3 || state.energy.value < 1 ? "disabled" : ""}>Начать · 1 энергия</button></section>` : ""}
@@ -718,7 +718,7 @@
           <span class="level-pill">${battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ"}</span>
         </section>
         <div class="board-wrap"><div class="board" aria-label="Игровое поле">${boardMarkup}</div>
-          <div class="battle-combo">Цепочка: <strong>${Math.max(0, number(battle.chainDepth))}</strong> · Усиленные фишки: <strong>${specialIcon("row")} ${specialLabel("row")} / ${specialIcon("bomb")} ${specialLabel("bomb")}</strong></div>
+          <div class="battle-combo"><span>Цепочка совпадений: <strong>×${Math.max(0, number(battle.chainDepth))}</strong></span><span>Особые фишки: ↔ линия · ↕ колонна · ✹ бомба · ✦ импульс</span></div>
           <div class="board-legend">
             <span class="legend-item"><i class="legend-dot" style="--dot:#bd7b68"></i> Урон</span>
             <span class="legend-item"><i class="legend-dot" style="--dot:#8ca99a"></i> Детали</span>
@@ -1269,6 +1269,7 @@
     if (!actionNode) return;
     const action = actionNode.dataset.action;
     if (action === "modal-backdrop" && event.target === actionNode) return closeModal();
+    if (battle && battle.resolving && action !== "show-rules") return;
     switch (action) {
       case "show-rules": showRules(); break;
       case "daily-login": claimLoginReward(); break;
