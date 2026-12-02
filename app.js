@@ -656,7 +656,7 @@
     const boardMarkup = battle.board.map((row, r) => row.map((type, c) => {
       const data = DATA.tiles[type];
       const isSelected = battle.selected && battle.selected[0] === r && battle.selected[1] === c;
-      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""}" data-cell data-row="${r}" data-col="${c}" aria-label="${data.name}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span></button>`;
+      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""}" data-cell data-type="${type}" data-row="${r}" data-col="${c}" aria-label="${data.name}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span></button>`;
     }).join("")).join("");
     return `
       <main class="screen battle-screen">
@@ -830,6 +830,7 @@
     if (battle && battle.hp <= 0) return winBattle();
     if (battle && battle.moves <= 0) return loseBattle();
     battle.resolving = false;
+    battle.animateNextRender = true;
     saveGame(true);
     render();
   }
@@ -1015,6 +1016,37 @@
     toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
   }
 
+  function animateBoardTransitions(app, previousCells) {
+    const nextCells = Array.from(app.querySelectorAll(".board .tile"));
+    const used = new Set();
+    nextCells.forEach((node) => {
+      const col = number(node.dataset.col);
+      const type = node.dataset.type;
+      const rect = node.getBoundingClientRect();
+      let best = null;
+      let bestDistance = Infinity;
+      previousCells.forEach((old) => {
+        if (used.has(old.node) || old.col !== col || old.type !== type) return;
+        const distance = Math.abs(old.rect.top - rect.top);
+        if (distance < bestDistance) { bestDistance = distance; best = old; }
+      });
+      if (best) {
+        used.add(best.node);
+        const deltaY = best.rect.top - rect.top;
+        if (Math.abs(deltaY) > 2) {
+          node.style.transition = "none";
+          node.style.transform = "translateY(" + deltaY + "px)";
+          requestAnimationFrame(() => {
+            node.style.transition = "transform 220ms cubic-bezier(.2,.75,.25,1)";
+            node.style.transform = "";
+          });
+        }
+      } else {
+        node.classList.add("tile-fall");
+      }
+    });
+  }
+
   function render() {
     if (!state) return;
     syncEnergy();
@@ -1022,7 +1054,11 @@
     if (produced) saveGame();
     const app = $("#app");
     if (battle) {
+      const shouldAnimate = !!battle.animateNextRender;
+      const previousCells = shouldAnimate ? Array.from(app.querySelectorAll(".board .tile")).map((node) => ({ node, col: number(node.dataset.col), type: node.dataset.type, rect: node.getBoundingClientRect() })) : [];
+      battle.animateNextRender = false;
       app.innerHTML = renderHeader() + renderBattle();
+      if (shouldAnimate) animateBoardTransitions(app, previousCells);
       return;
     }
     let body = "";
