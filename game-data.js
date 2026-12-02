@@ -53,5 +53,12 @@ window.GAME_DATA = {
     { id: "upgrade", title: "Укрепить периметр", description: "Улучшите любую постройку один раз.", target: 1, rewardText: "110 жетонов · 30 деталей", reward: { coins: 110, scrap: 30 } },
     { id: "special", title: "Тактический заряд", description: "Активируйте три специальные фишки.", target: 3, rewardText: "35 сплава · 75 жетонов", reward: { alloy: 35, coins: 75 } },
     { id: "combo", title: "Цепная реакция", description: "Вызовите две цепочки каскадных совпадений.", target: 2, rewardText: "65 провизии · 90 жетонов", reward: { food: 65, coins: 90 } }
+  ],
+  achievements: [
+    { id: "first_blood", title: "Первый успех", description: "Одержите первую победу в кампании.", target: 1, rewardText: "50 жетонов", reward: { coins: 50 } },
+    { id: "salvager", title: "Мастер разбора", description: "Соберите 100 комбинаций за всё время.", target: 100, rewardText: "40 сплава · 80 жетонов", reward: { alloy: 40, coins: 80 } },
+    { id: "sector_30", title: "За последней стеной", description: "Завершите все 30 секторов кампании.", target: 1, rewardText: "200 жетонов · 50 деталей", reward: { coins: 200, scrap: 50 } },
+    { id: "star_hunter", title: "Охотник за звёздами", description: "Заработайте 25 звёзд в кампании.", target: 25, rewardText: "100 жетонов · 40 сплава", reward: { coins: 100, alloy: 40 } },
+    { id: "arcade_veteran", title: "Последний защитник", description: "Продержитесь не меньше 10 волн в аркаде.", target: 10, rewardText: "150 жетонов · 50 сплава", reward: { coins: 150, alloy: 50 } }
   ]
 };
