@@ -1138,7 +1138,7 @@
     const previousStars = number(state.campaign.stars[level]);
     const improvedStars = stars > previousStars;
     state.campaign.stars[level] = Math.max(previousStars, stars);
-    const starBonus = improvedStars ? stars * 10 : 0;
+    const starBonus = improvedStars ? (stars - previousStars) * 10 : 0;
     const reward = {
       scrap: 55 + level * 7,
       food: 35 + level * 5,
