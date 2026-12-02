@@ -566,6 +566,13 @@
           tries += 1;
         }
         board[r][c] = candidate;
+        if (hasMatchAt(board, r, c)) {
+          const safeType = TILE_TYPES.find((type) => {
+            board[r][c] = type;
+            return !hasMatchAt(board, r, c);
+          });
+          if (safeType) board[r][c] = safeType;
+        }
       }
     }
     return board;
@@ -574,9 +581,17 @@
   function createPlayableBoard() {
     let board = createBoard();
     let attempts = 0;
-    while (!hasAnyMove(board) && attempts < 40) {
+    while ((!hasAnyMove(board) || scanMatches(board).matches.size > 0) && attempts < 40) {
       board = createBoard();
       attempts += 1;
+    }
+    if (!hasAnyMove(board) || scanMatches(board).matches.size > 0) {
+      board = Array.from({ length: BOARD_SIZE }, (_, r) =>
+        Array.from({ length: BOARD_SIZE }, (_, c) => TILE_TYPES[(r + 2 * c) % TILE_TYPES.length])
+      );
+      board[0][0] = "ammo"; board[0][1] = "scrap"; board[0][2] = "ammo";
+      board[1][0] = "alloy"; board[1][1] = "ammo"; board[1][2] = "food";
+      board[2][0] = "scrap"; board[2][1] = "alloy"; board[2][2] = "energy";
     }
     return board;
   }
