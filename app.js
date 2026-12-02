@@ -1230,31 +1230,36 @@
     render();
   }
 
-  let swipeHandled = false;
+  let swipeSuppressUntil = 0;
   function installSwipeControls() {
     let start = null;
     document.addEventListener("pointerdown", (event) => {
       const cell = event.target.closest("[data-cell]");
       if (!cell || !battle || battle.resolving) return;
-      start = { x: event.clientX, y: event.clientY, row: number(cell.dataset.row), col: number(cell.dataset.col) };
+      start = { x: event.clientX, y: event.clientY, row: number(cell.dataset.row), col: number(cell.dataset.col), pointerId: event.pointerId };
     }, { passive: true });
     document.addEventListener("pointerup", (event) => {
-      if (!start || !battle) { start = null; return; }
+      if (!start || !battle || (start.pointerId !== undefined && event.pointerId !== start.pointerId)) { start = null; return; }
       const dx = event.clientX - start.x, dy = event.clientY - start.y;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) { start = null; return; }
-      const row = start.row + (Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 1 : -1) : 0);
-      const col = start.col + (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : 0);
+      const vertical = Math.abs(dy) > Math.abs(dx);
+      const row = start.row + (vertical ? (dy > 0 ? 1 : -1) : 0);
+      const col = start.col + (vertical ? 0 : (dx > 0 ? 1 : -1));
       if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
-        swipeHandled = true;
+        swipeSuppressUntil = Date.now() + 350;
         tapTile(start.row, start.col);
         tapTile(row, col);
       }
       start = null;
     }, { passive: true });
+    document.addEventListener("pointercancel", () => { start = null; }, { passive: true });
   }
 
   function onClick(event) {
-    if (swipeHandled) { swipeHandled = false; return; }
+    if (Date.now() < swipeSuppressUntil) {
+      event.preventDefault();
+      return;
+    }
     const cell = event.target.closest("[data-cell]");
     if (cell) {
       tapTile(number(cell.dataset.row), number(cell.dataset.col));
