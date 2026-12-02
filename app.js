@@ -493,6 +493,16 @@
     return board;
   }
 
+  function createPlayableBoard() {
+    let board = createBoard();
+    let attempts = 0;
+    while (!hasAnyMove(board) && attempts < 40) {
+      board = createBoard();
+      attempts += 1;
+    }
+    return board;
+  }
+
   function scanMatches(board) {
     const matches = new Set();
     const lines = [];
@@ -573,7 +583,7 @@
       hp: enemyHP(level),
       maxHp: enemyHP(level),
       moves: DATA.balance.movesPerBattle,
-      board: createBoard(),
+      board: createPlayableBoard(),
       selected: null,
       resolving: false,
       skillUsed: false,
@@ -652,6 +662,15 @@
     const reward = DATA.tiles[type].reward;
     if (!reward) return;
     const value = Math.max(1, Math.floor(count * multiplier));
+    if (reward === "energy") {
+      const cap = energyCap();
+      const before = state.energy.value;
+      state.energy.value = Math.min(cap, state.energy.value + value);
+      if (state.energy.value > before && state.energy.value < cap) {
+        state.energy.updatedAt = Date.now();
+      }
+      return;
+    }
     state.resources[reward] = number(state.resources[reward]) + value;
   }
 
@@ -716,7 +735,7 @@
       cascades += 1;
     }
     if (battle && battle.hp > 0 && !hasAnyMove(battle.board)) {
-      battle.board = createBoard();
+      battle.board = createPlayableBoard();
       showToast("Поле обновлено — новые комбинации готовы.");
     }
     return totalCleared;
