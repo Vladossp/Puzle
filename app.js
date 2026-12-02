@@ -837,7 +837,7 @@
   function tileRewards(type, count, multiplier) {
     const reward = DATA.tiles[type].reward;
     if (!reward) return;
-    const value = Math.max(1, Math.floor(count * multiplier));
+    const value = Math.max(1, Math.floor(count * multiplier * (reward === "food" && state.activeHero === "sana" && state.heroSkills.sana >= 2 ? 1.05 : 1)));
     if (reward === "energy") {
       const cap = energyCap();
       const before = state.energy.value;
@@ -917,7 +917,7 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" && state.heroSkills.mika >= 1 ? 0.04 : 0)) * (1 + (state.activeHero === "sana" && state.heroSkills.sana >= 2 ? 0.05 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" && state.heroSkills.mika >= 1 ? 0.04 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
@@ -1414,7 +1414,7 @@
       const canCraft = !job && canAfford(x.cost) && state.collection.blueprints >= x.blueprintCost;
       const label = job ? 'Мастерская занята' : !canAfford(x.cost) ? 'Не хватает ресурсов' : state.collection.blueprints < x.blueprintCost ? 'Не хватает чертежей' : own ? 'Создать дубликат' : 'Начать производство';
       return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + rarity + ' · ур.  + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
-        (own ? '<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="' + x.id + '" ' + (level >= 5 || !canAfford({ scrap: 70 + level * 55, alloy: 18 + level * 14 }) ? 'disabled' : '') + '>Улучшить · ур. ' + (level + 1) + '</button>' + (copies > 1 && !eq ? '<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="' + x.id + '">Разобрать дубликат</button>' : '') : '') + '</article>';
+        (own ? (canCraft ? '<button class="btn btn-small btn-ghost" data-action="start-craft" data-id="' + x.id + '">Создать дубликат</button>' : '') + '<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="' + x.id + '" ' + (level >= 5 || !canAfford({ scrap: 70 + level * 55, alloy: 18 + level * 14 }) ? 'disabled' : '') + '>Улучшить · ур. ' + (level + 1) + '</button>' + (copies > 1 && !eq ? '<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="' + x.id + '">Разобрать дубликат</button>' : '') : '') + '</article>';
     }).join('');
     return html + '</section></main>';
   }
