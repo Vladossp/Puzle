@@ -962,7 +962,7 @@
     render();
     showModal(wasArcade ? "Оборона завершена" : "Отряд отступил", wasArcade ? "Вы продержались до волны " + level + ". Попробуйте побить рекорд." : "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
       [["0", "награда"], ["1", "энергия за попытку"]],
-      [{ text: "Повторить рейд", action: "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
+      [{ text: wasArcade ? "Ещё попытка" : "Повторить рейд", action: wasArcade ? "start-arcade" : "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
   }
 
   function leaveBattle() {
@@ -1121,7 +1121,7 @@
       case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
       case "select-level": selectedLevel = number(actionNode.dataset.level); render(); break;
       case "start-battle": startBattle(selectedLevel); break;
-      case "start-arcade": startArcade(); break;
+      case "start-arcade": closeModal(); startArcade(); break;
       case "leave-battle": leaveBattle(); break;
       case "hero-skill": useHeroSkill(); break;
       case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
