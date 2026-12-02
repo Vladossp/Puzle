@@ -1574,7 +1574,7 @@
       const before = state.energy.value;
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced || (!battle && state.energy.value < energyCap())) {
+      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting))) {
         saveGame();
         if (!battle) render();
       }
