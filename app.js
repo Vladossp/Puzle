@@ -1439,6 +1439,181 @@
   function renderCollection(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Найденное за стенами</div><h1>Коллекция</h1></div></div><section class="collection-grid"><article class="collection-card"><div>▤</div><strong>${state.collection.blueprints}</strong><span>Чертежи</span><small>Находки для будущих улучшений убежища.</small></article><article class="collection-card"><div>✧</div><strong>${state.collection.artifacts}</strong><span>Артефакты</span><small>Редкие трофеи за боссов и экспедиции.</small></article></section><section class="panel panel-pad" style="margin-top:12px"><div class="equipped-list"><div><span>Секторов открыто</span><strong>${state.campaign.unlocked}/30</strong></div><div><span>Экспедиций пройдено</span><strong>${state.expeditions.claimed.length}/5</strong></div></div></section></main>`;}
   function claimBlueprint(){state.collection.blueprints++;saveGame(true);render();}
 
+  function residentMultiplier(building) {
+    const id = state.residents.assigned[building];
+    if (!id) return 1;
+    return ({ engineer: 1.05, farmer: 1.1, quartermaster: 1.06, scout: 1.05 })[id] || 1;
+  }
+  function ensureOperationWeek() {
+    const key = currentWeekKey();
+    if (state.globalOperation.week !== key) state.globalOperation = { week: key, progress: 0, claimed: false };
+  }
+  function ensureRadioSignal() {
+    if (state.radio.active) return;
+    if (!state.radio.lastAt || Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000) {
+      const item = DATA.radioSignals[Math.floor(Math.random() * DATA.radioSignals.length)];
+      state.radio.active = { id: item.id, createdAt: Date.now() };
+      saveGame(true);
+    }
+  }
+  function residentRecruit(id) {
+    const item = DATA.residents.find(x => x.id === id);
+    if (!item || state.residents.owned.includes(id)) return;
+    if (state.resources.coins < item.cost) return showToast("Не хватает жетонов.");
+    state.resources.coins -= item.cost;
+    state.residents.owned.push(id);
+    saveGame(true); render(); showToast(item.name + " присоединился к убежищу.");
+  }
+  function residentAssign(id) {
+    const item = DATA.residents.find(x => x.id === id);
+    if (!item || !state.residents.owned.includes(id)) return;
+    Object.keys(state.residents.assigned).forEach(key => { if (state.residents.assigned[key] === id) delete state.residents.assigned[key]; });
+    state.residents.assigned[item.building] = id;
+    saveGame(true); render(); showToast(item.name + " назначен специалистом.");
+  }
+  function claimRegion(id) {
+    const item = DATA.regions.find(x => x.id === id);
+    if (!item || state.campaign.unlocked < item.sector || state.world.claimed.includes(id)) return;
+    Object.entries(item.reward).forEach(([key, value]) => { state.resources[key] += value; });
+    state.world.claimed.push(id); saveGame(true); render(); showToast("Регион обследован. Добыча доставлена.");
+  }
+  function startDefense() {
+    if (state.defense.active) return showToast("Оборона уже проводится.");
+    if (state.resources.food < 25) return showToast("Для подготовки нужно 25 провизии.");
+    state.resources.food -= 25;
+    const guard = state.activeHero;
+    const chance = clamp(55 + state.buildings.hq * 4 + state.heroes[guard].level * 3 + state.heroSkills.sana * 4, 55, 92);
+    const success = Math.random() * 100 < chance;
+    const now = Date.now();
+    state.defense.active = { startedAt: now, endsAt: now + 2 * 60 * 60 * 1000, guard, success };
+    saveGame(true); render(); showToast("Отряд занял позиции. Результат будет через 2 часа.");
+  }
+  function claimDefense() {
+    const active = state.defense.active;
+    if (!active || Date.now() < active.endsAt) return;
+    state.defense.active = null;
+    if (active.success) {
+      state.defense.wins += 1;
+      state.resources.scrap += 90; state.resources.alloy += 25; state.resources.coins += 65;
+      state.collection.blueprints += 1;
+      showToast("Атака отражена! Получены припасы и чертёж.");
+    } else {
+      state.resources.scrap += 20;
+      showToast("Убежище устояло, но часть запасов потеряна.");
+    }
+    saveGame(true); render();
+  }
+  function resolveRadio(choiceId) {
+    const active = state.radio.active;
+    const item = active && DATA.radioSignals.find(x => x.id === active.id);
+    const choice = item && item.choices.find(x => x.id === choiceId);
+    if (!choice) return;
+    if (choice.cost && !canAfford(choice.cost)) return showToast("Не хватает ресурсов для этого решения.");
+    if (choice.cost) spend(choice.cost);
+    Object.entries(choice.reward || {}).forEach(([key, value]) => {
+      if (key === "artifacts") state.collection.artifacts += value;
+      else state.resources[key] += value;
+    });
+    state.radio.history.push({ id: item.id, at: Date.now(), choice: choiceId });
+    state.radio.history = state.radio.history.slice(-10);
+    state.radio.active = null; state.radio.lastAt = Date.now();
+    saveGame(true); render(); showToast(choice.text);
+  }
+  function upgradeHeroSkill(id) {
+    const level = number(state.heroSkills[id]);
+    if (level >= 3) return;
+    const cost = { coins: 90 + level * 110, alloy: 12 + level * 8 };
+    if (!canAfford(cost)) return showToast("Не хватает ресурсов для навыка.");
+    spend(cost); state.heroSkills[id] = level + 1;
+    saveGame(true); render(); showToast("Навык героя улучшен.");
+  }
+  function claimGlobalOperation() {
+    ensureOperationWeek();
+    const op = DATA.globalOperation;
+    if (state.globalOperation.progress < op.target || state.globalOperation.claimed) return;
+    state.resources.coins += op.reward.coins; state.resources.alloy += op.reward.alloy;
+    state.collection.artifacts += op.reward.artifacts; state.globalOperation.claimed = true;
+    saveGame(true); render(); showToast("Награда операции получена.");
+  }
+  function performPrestige() {
+    if (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45) return showToast("Нужны завершённая кампания, штаб 8 уровня и 45 побед.");
+    state.prestige.level += 1;
+    state.resources = { ...DATA.balance.startingResources };
+    state.campaign = { unlocked: 1, wins: 0, totalMatches: 0, completed: false, stars: {} };
+    state.buildings = { hq: 1, workshop: 1, hydro: 1, depot: 1 };
+    state.energy = { value: DATA.balance.energyCap, updatedAt: Date.now() };
+    state.daily = createDailyState(); state.raidPasses = 0;
+    state.expeditions = { claimed: [], active: null }; state.world.claimed = [];
+    state.defense.active = null; state.radio.active = null;
+    state.globalOperation = { week: currentWeekKey(), progress: 0, claimed: false };
+    state.collection.artifacts += 1;
+    saveGame(true); activeTab = "base"; render();
+    showModal("Новый рубеж", "Убежище начинает новый цикл. Герои, навыки, экипировка и редкие находки сохранены. Постоянный бонус к урону и добыче: +" + (state.prestige.level * 2) + "%.", "✦",
+      [[String(state.prestige.level), "престиж"], ["+" + (state.prestige.level * 2) + "%", "постоянный бонус"], ["1", "артефакт"]],
+      [{ text: "Продолжить", action: "close-modal", primary: true }]);
+  }
+  function upgradeEquipment(id) {
+    const item = DATA.equipment.find(x => x.id === id);
+    if (!item || !state.armory.owned.includes(id)) return;
+    const level = number(state.armory.levels[id]);
+    if (level >= 5) return;
+    const cost = { scrap: 70 + level * 55, alloy: 18 + level * 14 };
+    if (!canAfford(cost)) return showToast("Не хватает материалов для улучшения.");
+    spend(cost); state.armory.levels[id] = level + 1;
+    saveGame(true); render(); showToast("Уровень экипировки повышен.");
+  }
+  function dismantleEquipment(id) {
+    const item = DATA.equipment.find(x => x.id === id);
+    if (!item || !state.armory.owned.includes(id) || state.armory.equipped[item.slot] === id) return showToast("Сначала снимите предмет.");
+    if (number(state.armory.copies[id]) <= 1) return showToast("Последний экземпляр нельзя разобрать.");
+    state.armory.copies[id] -= 1; state.resources.scrap += 45; state.resources.alloy += 12;
+    saveGame(true); render(); showToast("Дубликат разобран на материалы.");
+  }
+  function renderResidents() {
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Люди — главный ресурс</div><h1>Жители убежища</h1></div><div class="level-pill">' + state.residents.owned.length + '/4 В КОМАНДЕ</div></div><p class="subtle">Нанимайте выживших и назначайте их в здания. Каждый специалист усиливает свою область.</p><section class="resident-grid">' +
+      DATA.residents.map(item => {
+        const owned = state.residents.owned.includes(item.id);
+        const assigned = state.residents.assigned[item.building] === item.id;
+        const buildingName = ({ workshop: "Мастерская", hydro: "Гидропоника", depot: "Склад", hq: "Штаб" })[item.building];
+        return '<article class="resident-card"><div class="resident-icon">' + item.icon + '</div><div class="resident-copy"><strong>' + item.name + ' · ' + item.role + '</strong><span>' + item.effect + '</span><small>' + buildingName + '</small></div><button class="btn btn-small ' + (assigned ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (owned ? 'resident-assign' : 'resident-recruit') + '" data-id="' + item.id + '" ' + (!owned && state.resources.coins < item.cost ? 'disabled' : '') + '>' + (assigned ? 'Назначен' : owned ? 'Назначить' : 'Нанять · ' + item.cost) + '</button></article>';
+      }).join('') + '</section><section class="panel panel-pad"><div class="eyebrow">Назначения</div><div class="equipped-list">' +
+      Object.entries({ workshop: "Мастерская", hydro: "Гидропоника", depot: "Склад", hq: "Штаб" }).map(([key, name]) => '<div><span>' + name + '</span><strong>' + (DATA.residents.find(x => x.id === state.residents.assigned[key])?.name || 'Нет специалиста') + '</strong></div>').join('') +
+      '</div></section></main>';
+  }
+  function renderWorld() {
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Карта заражённой территории</div><h1>Мир за стенами</h1></div><div class="subtle">' + state.campaign.unlocked + '/30 секторов</div></div><section class="world-route">' +
+      DATA.regions.map(item => {
+        const open = state.campaign.unlocked >= item.sector;
+        const claimed = state.world.claimed.includes(item.id);
+        const loot = Object.entries(item.reward).map(([key, value]) => value + ' ' + ({ scrap: 'дет.', food: 'пров.', alloy: 'спл.', coins: 'жет.' })[key]).join(' · ');
+        return '<article class="world-region ' + (open ? 'open' : 'locked') + '"><div class="world-region-top"><div class="world-icon">' + item.icon + '</div><span class="level-pill">СЕКТОР ' + item.sector + '</span></div><strong>' + item.name + '</strong><p>' + item.description + '</p><small>Добыча: ' + loot + '</small><button class="btn btn-small ' + (claimed ? 'btn-secondary' : 'btn-primary') + '" data-action="claim-region" data-id="' + item.id + '" ' + (!open || claimed ? 'disabled' : '') + '>' + (claimed ? 'Обследовано' : open ? 'Исследовать' : 'Закрыто') + '</button></article>';
+      }).join('') + '</section><p class="footer-note">Новые районы открываются по мере продвижения в кампании. Каждый регион можно обследовать один раз.</p></main>';
+  }
+  function renderDefense() {
+    const active = state.defense.active;
+    const ready = active && Date.now() >= active.endsAt;
+    const heroName = active ? DATA.heroes.find(x => x.id === active.guard).name : '';
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Угроза у внешней стены</div><h1>Оборона убежища</h1></div><div class="level-pill">АТАКИ</div></div><section class="defense-hero"><div class="defense-art">🛡</div><div class="eyebrow">ПЕРИМЕТР СЕКТОРА 07</div><h2>' + (active ? 'Отряд удерживает позиции' : 'Тревога пока не объявлена') + '</h2><p>' + (active ? 'Защитники под командованием ' + heroName + ' отражают волну заражённых.' : 'Подготовьте защиту и отправьте героя на двухчасовое дежурство. За успех — ресурсы и чертёж.') + '</p><div class="mission-progress"><div class="progress-track"><span style="width:' + (active ? (ready ? 100 : Math.max(4, Math.round((Date.now() - active.startedAt) / (active.endsAt - active.startedAt) * 100))) : 0) + '%"></span></div><small>' + (active ? remainingLabel(active.endsAt) : 'Готовность') + '</small></div><button class="btn btn-primary btn-block" data-action="' + (active ? 'claim-defense' : 'start-defense') + '" ' + (active && !ready || !active && state.resources.food < 25 ? 'disabled' : '') + '>' + (active ? ready ? 'Получить результат' : 'Оборона продолжается' : 'Начать оборону · 25 провизии') + '</button></section><section class="panel panel-pad"><div class="eyebrow">История обороны</div><div class="hero-stats"><div class="hero-stat"><strong>' + state.defense.wins + '</strong><span>успешных защит</span></div><div class="hero-stat"><strong>2 ч</strong><span>длительность</span></div><div class="hero-stat"><strong>25</strong><span>провизии</span></div></div></section></main>';
+  }
+  function renderCommand() {
+    ensureRadioSignal();
+    const active = state.radio.active;
+    const item = active && DATA.radioSignals.find(x => x.id === active.id);
+    const radioHtml = item
+      ? '<h2>' + item.icon + ' ' + item.title + '</h2><p class="subtle">' + item.text + '</p><div class="mission-list">' + item.choices.map(choice => {
+          const cost = choice.cost ? Object.entries(choice.cost).map(([key, value]) => value + ' ' + ({ food: 'пров.', scrap: 'дет.', alloy: 'спл.', coins: 'жет.' })[key]).join(' · ') : 'Без затрат';
+          return '<article class="mission"><div class="mission-name">' + choice.label + '</div><div class="mission-reward">' + cost + '</div><button class="btn btn-small btn-primary" data-action="radio-choice" data-id="' + choice.id + '" ' + (choice.cost && !canAfford(choice.cost) ? 'disabled' : '') + '>Выбрать</button></article>';
+        }).join('') + '</div>'
+      : '<h2>Тишина в эфире</h2><p class="subtle">Следующий сигнал появится через ' + Math.max(1, Math.ceil((6 * 60 * 60 * 1000 - (Date.now() - state.radio.lastAt)) / 60000)) + ' мин.</p>';
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Управление и развитие</div><h1>Командный центр</h1></div><div class="level-pill">ШТАБ</div></div><section class="panel panel-pad"><div class="eyebrow">Радиоперехват</div>' + radioHtml + '</section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Деревья навыков героев</div>' +
+      DATA.heroes.map(heroItem => {
+        const level = number(state.heroSkills[heroItem.id]);
+        const next = DATA.heroSkillTrees[heroItem.id][Math.min(level, 2)];
+        const cost = { coins: 90 + level * 110, alloy: 12 + level * 8 };
+        return '<article class="skill-card"><div class="resident-icon">' + heroItem.icon + '</div><div class="resident-copy"><strong>' + heroItem.name + ' · ' + level + '/3</strong><span>' + next.description + '</span><small>Следующий уровень: ' + cost.coins + ' жет. · ' + cost.alloy + ' сплава</small></div><button class="btn btn-small btn-primary" data-action="upgrade-skill" data-id="' + heroItem.id + '" ' + (level >= 3 || !canAfford(cost) ? 'disabled' : '') + '>' + (level >= 3 ? 'Максимум' : 'Улучшить') + '</button></article>';
+      }).join('') + '</section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Престиж</div><h2>Новый цикл развития</h2><p class="subtle">После завершения кампании, штаба 8 уровня и 45 побед можно начать заново. Сохраняются герои, навыки, экипировка и редкие находки. Каждый престиж даёт постоянные +2% к урону и добыче.</p><div class="hero-stats"><div class="hero-stat"><strong>' + state.prestige.level + '</strong><span>циклов престижа</span></div><div class="hero-stat"><strong>+' + (state.prestige.level * 2) + '%</strong><span>постоянный бонус</span></div><div class="hero-stat"><strong>' + (state.campaign.completed ? 'Готово' : 'В процессе') + '</strong><span>кампания</span></div></div><button class="btn btn-primary btn-block" data-action="prestige" ' + (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45 ? 'disabled' : '') + '>Начать новый цикл</button></section></main>';
+  }
+
   function render() {
     if (!state) return;
     ensureEventWeek();
