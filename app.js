@@ -64,7 +64,7 @@
       daily: createDailyState(),
       arcade: { best: 0, totalWaves: 0, xp: 0 },
       achievements: { claimed: [] },
-      armory: { owned: [], equipped: {}, crafting: null }, expeditions: { claimed: [], active: null },
+      armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [] }, defense: { active: null, wins: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
       collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false }, season: { claimed: [] },
       productionAt: now,
       firstLaunch: true
@@ -105,7 +105,17 @@
     out.daily.arcadeRuns = number(out.daily.arcadeRuns);
     out.arcade = { best: number(raw.arcade && raw.arcade.best), totalWaves: number(raw.arcade && raw.arcade.totalWaves), xp: number(raw.arcade && raw.arcade.xp) };
     out.achievements = { claimed: Array.isArray(raw.achievements && raw.achievements.claimed) ? raw.achievements.claimed.filter((id) => DATA.achievements.some((item) => item.id === id)) : [] };
-    out.armory = { owned: Array.isArray(raw.armory && raw.armory.owned) ? raw.armory.owned.filter(id => DATA.equipment.some(x => x.id === id)) : [], equipped: { ...((raw.armory && raw.armory.equipped) || {}) }, crafting: raw.armory && raw.armory.crafting && DATA.equipment.some(x => x.id === raw.armory.crafting.id) ? raw.armory.crafting : null };
+    out.armory = { owned: Array.isArray(raw.armory && raw.armory.owned) ? raw.armory.owned.filter(id => DATA.equipment.some(x => x.id === id)) : [], equipped: { ...((raw.armory && raw.armory.equipped) || {}) }, crafting: raw.armory && raw.armory.crafting && DATA.equipment.some(x => x.id === raw.armory.crafting.id) ? raw.armory.crafting : null, copies: { ...((raw.armory && raw.armory.copies) || {}) }, levels: { ...((raw.armory && raw.armory.levels) || {}) } };
+    DATA.equipment.forEach(x => { out.armory.copies[x.id] = Math.max(out.armory.owned.includes(x.id) ? 1 : 0, number(out.armory.copies[x.id])); out.armory.levels[x.id] = clamp(number(out.armory.levels[x.id]), 0, 5); });
+    out.residents = { owned: Array.isArray(raw.residents && raw.residents.owned) ? raw.residents.owned.filter(id => DATA.residents.some(x => x.id === id)) : ["engineer"], assigned: { ...((raw.residents && raw.residents.assigned) || {}) } };
+    if (!out.residents.owned.length) out.residents.owned = ["engineer"];
+    Object.keys(out.residents.assigned).forEach(k => { if (!out.residents.owned.includes(out.residents.assigned[k])) delete out.residents.assigned[k]; });
+    out.world = { claimed: Array.isArray(raw.world && raw.world.claimed) ? raw.world.claimed.filter(id => DATA.regions.some(x => x.id === id)) : [] };
+    out.defense = { active: raw.defense && raw.defense.active && number(raw.defense.active.endsAt) ? raw.defense.active : null, wins: number(raw.defense && raw.defense.wins) };
+    out.radio = { lastAt: number(raw.radio && raw.radio.lastAt), active: raw.radio && raw.radio.active && DATA.radioSignals.some(x => x.id === raw.radio.active.id) ? raw.radio.active : null, history: Array.isArray(raw.radio && raw.radio.history) ? raw.radio.history.slice(-10) : [] };
+    out.heroSkills = { rhea: clamp(number(raw.heroSkills && raw.heroSkills.rhea),0,3), mika: clamp(number(raw.heroSkills && raw.heroSkills.mika),0,3), sana: clamp(number(raw.heroSkills && raw.heroSkills.sana),0,3) };
+    out.prestige = { level: number(raw.prestige && raw.prestige.level) };
+    out.globalOperation = { week: String(raw.globalOperation && raw.globalOperation.week || ""), progress: number(raw.globalOperation && raw.globalOperation.progress), claimed: !!(raw.globalOperation && raw.globalOperation.claimed) };
     out.expeditions = { claimed: Array.isArray(raw.expeditions && raw.expeditions.claimed) ? raw.expeditions.claimed : [], active: raw.expeditions && raw.expeditions.active && DATA.expeditions.some(x => x.id === raw.expeditions.active.id) ? raw.expeditions.active : null };
     out.raidPasses = number(raw.raidPasses !== undefined ? raw.raidPasses : raw.daily && raw.daily.raidPasses);
     out.collection = { blueprints: number(raw.collection && raw.collection.blueprints), artifacts: number(raw.collection && raw.collection.artifacts) };
@@ -144,12 +154,13 @@
   function syncProduction() {
     const now = Date.now();
     const hydroLevel = number(state.buildings.hydro);
+    const hydroResident = residentMultiplier("hydro");
     const interval = DATA.balance.hydroProductionMs;
     const elapsed = Math.max(0, now - state.productionAt);
     const elapsedCycles = Math.floor(elapsed / interval);
     const cycles = Math.min(24, elapsedCycles);
     if (cycles > 0) {
-      state.resources.food += cycles * DATA.balance.hydroProductionFood * hydroLevel;
+      state.resources.food += Math.floor(cycles * DATA.balance.hydroProductionFood * hydroLevel * hydroResident);
       state.productionAt = elapsedCycles > 24
         ? now - (elapsed % interval)
         : state.productionAt + cycles * interval;
@@ -362,6 +373,7 @@
   function renderNav() {
     const tabs = [
       { id: "base", icon: "⌂", name: "Убежище" },
+      { id: "residents", icon: "♟", name: "Жители" }, { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" },
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
       { id: "missions", icon: "☷", name: "Задачи" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"armory",icon:"⚒",name:"Арсенал"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
@@ -905,14 +917,14 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня");
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.heroSkills.mika || 0) * 0.04) * (1 + (state.prestige.level || 0) * 0.02);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
       const baseDamage = cleared * 3;
-      const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08);
+      const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
-      const heroMultiplier = state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1;
+      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + (state.heroSkills.rhea || 0) * 0.03) * (1 + (state.prestige.level || 0) * 0.02);
       const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
@@ -924,6 +936,7 @@
       if (triggered.size) updateQuest("special", triggered.size);
       state.campaign.totalMatches += 1;
       state.event.bossDamage += damage;
+      state.globalOperation.progress += damage;
       updateQuest("match", 1);
 
       clearSet.forEach((key) => {
@@ -1171,6 +1184,7 @@
     state.resources.alloy += reward.alloy;
     state.resources.coins += reward.coins;
     state.campaign.wins += 1;
+    state.globalOperation.progress += 80;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
     if (level >= 30) state.campaign.completed = true;
     state.collection.blueprints += Math.max(1, Math.floor(level / 8) + (level % 5 === 0 ? 2 : 0));
@@ -1351,7 +1365,7 @@
 
   function currentWeekKey(){const d=new Date(),y=new Date(d.getFullYear(),0,1);return d.getFullYear()+"-W"+Math.ceil((((d-y)/86400000)+y.getDay()+1)/7);}
   function ensureEventWeek(){const k=currentWeekKey();if(state.event.week!==k)state.event={week:k,bossDamage:0,claimed:false};}
-  function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x?1+x.bonus:1;}
+  function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x?1+x.bonus*(1+(state.armory.levels[x.id]||0)*0.25):1;}
   function remainingLabel(endsAt) {
     const ms = Math.max(0, number(endsAt) - Date.now());
     if (!ms) return 'Готово к получению';
@@ -1428,6 +1442,7 @@
   function render() {
     if (!state) return;
     ensureEventWeek();
+    ensureOperationWeek();
     syncEnergy();
     const produced = syncProduction();
     if (produced) saveGame();
@@ -1440,6 +1455,10 @@
     if (activeTab === "base") body = renderBase();
     else if (activeTab === "campaign") body = renderCampaign();
     else if (activeTab === "heroes") body = renderHeroes();
+    else if (activeTab === "residents") body = renderResidents();
+    else if (activeTab === "world") body = renderWorld();
+    else if (activeTab === "defense") body = renderDefense();
+    else if (activeTab === "command") body = renderCommand();
     else if (activeTab === "expeditions") body = renderExpeditions();
     else if (activeTab === "armory") body = renderArmory();
     else if (activeTab === "events") body = renderEvents();
@@ -1449,7 +1468,7 @@
   }
 
   function setTab(tab) {
-    if (!["base", "campaign", "heroes", "missions", "expeditions", "armory", "events", "collection"].includes(tab)) return;
+    if (!["base", "campaign", "heroes", "missions", "expeditions", "armory", "events", "collection", "residents", "world", "defense", "command"].includes(tab)) return;
     activeTab = tab;
     render();
   }
