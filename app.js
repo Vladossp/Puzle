@@ -65,6 +65,7 @@
       arcade: { best: 0, totalWaves: 0, xp: 0 },
       achievements: { claimed: [] },
       armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [] }, defense: { active: null, wins: 0, lastAt: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
+      chronicle: { firstSeenAt: now, lastVisitAt: now, sessions: 0, onboardingStep: 0, onboardingCompleted: false },
       collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false }, season: { claimed: [] },
       productionAt: now,
       firstLaunch: true
@@ -119,6 +120,7 @@
     out.expeditions = { claimed: Array.isArray(raw.expeditions && raw.expeditions.claimed) ? raw.expeditions.claimed : [], active: raw.expeditions && raw.expeditions.active && DATA.expeditions.some(x => x.id === raw.expeditions.active.id) ? raw.expeditions.active : null };
     out.raidPasses = number(raw.raidPasses !== undefined ? raw.raidPasses : raw.daily && raw.daily.raidPasses);
     out.collection = { blueprints: number(raw.collection && raw.collection.blueprints), artifacts: number(raw.collection && raw.collection.artifacts) };
+    out.chronicle = { firstSeenAt: number(raw.chronicle && raw.chronicle.firstSeenAt) || out.updatedAt, lastVisitAt: number(raw.chronicle && raw.chronicle.lastVisitAt), sessions: number(raw.chronicle && raw.chronicle.sessions), onboardingStep: clamp(number(raw.chronicle && raw.chronicle.onboardingStep), 0, 2), onboardingCompleted: !!(raw.chronicle && raw.chronicle.onboardingCompleted) };
     out.event = { week: String(raw.event && raw.event.week || ""), bossDamage: number(raw.event && raw.event.bossDamage), claimed: !!(raw.event && raw.event.claimed) };
     out.season = { claimed: Array.isArray(raw.season && raw.season.claimed) ? raw.season.claimed : [] };
     out.daily.adClaims = number(out.daily.adClaims);
@@ -376,12 +378,34 @@
       { id: "residents", icon: "♟", name: "Жители" }, { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" },
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
-      { id: "missions", icon: "☷", name: "Задачи" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"armory",icon:"⚒",name:"Арсенал"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
+      { id: "missions", icon: "☷", name: "Задачи" }, { id: "chronicle", icon: "▤", name: "Хроника" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"armory",icon:"⚒",name:"Арсенал"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
     ];
     return `<nav class="nav" aria-label="Основное меню">${tabs.map((tab) => `
       <button class="nav-btn ${activeTab === tab.id ? "active" : ""}" data-tab="${tab.id}">
         <span class="nav-icon">${tab.icon}</span><span>${tab.name}</span>
       </button>`).join("")}</nav>`;
+  }
+
+  function getMainGoal() {
+    const residents = state.residents.owned.length;
+    if (state.campaign.wins < 1) return { title: "Первый выход за периметр", text: "Завершите первый рейд и принесите убежищу припасы.", progress: 0, target: 1, tab: "campaign", action: "Открыть карту рейдов" };
+    if (state.buildings.hq < 2) return { title: "Укрепить штаб", text: "Улучшите штаб до второго уровня, чтобы расширить возможности убежища.", progress: state.buildings.hq, target: 2, tab: "base", action: "К инфраструктуре" };
+    if (state.campaign.unlocked < 6) return { title: "Закрепиться в городе", text: "Продвиньтесь до шестого сектора и откройте следующий регион.", progress: state.campaign.unlocked, target: 6, tab: "campaign", action: "Продолжить рейды" };
+    if (residents < 2) return { title: "Увеличить команду убежища", text: "Найдите и пригласите ещё одного специалиста.", progress: residents, target: 2, tab: "residents", action: "Посмотреть жителей" };
+    if (!state.campaign.completed) return { title: "Путь к последнему сектору", text: "Продвигайтесь по кампании, открывайте регионы и готовьтесь к финальному боссу.", progress: state.campaign.unlocked, target: 30, tab: "campaign", action: "Открыть карту рейдов" };
+    if (state.world.claimed.length < DATA.regions.length) return { title: "Исследовать все регионы", text: "Проверьте доступные области мира и заберите награды за разведку.", progress: state.world.claimed.length, target: DATA.regions.length, tab: "world", action: "Открыть карту мира" };
+    return { title: "Новая история начинается", text: "Развивайте убежище, собирайте редкие находки и готовьтесь к следующему циклу.", progress: state.prestige.level, target: Math.max(1, state.prestige.level + 1), tab: "command", action: "Открыть командный центр" };
+  }
+
+  function renderMainGoal() {
+    const goal = getMainGoal();
+    const percent = Math.min(100, Math.round(goal.progress / Math.max(1, goal.target) * 100));
+    return `<section class="main-goal">
+      <div class="goal-top"><span class="eyebrow">ВАША СЛЕДУЮЩАЯ ЦЕЛЬ</span><span class="goal-progress-label">${fmt(goal.progress)} / ${fmt(goal.target)}</span></div>
+      <h2>${goal.title}</h2><p>${goal.text}</p>
+      <div class="goal-track"><span style="width:${percent}%"></span></div>
+      <button class="btn btn-small btn-primary" data-action="goal-open" data-target-tab="${goal.tab}">${goal.action}</button>
+    </section>`;
   }
 
   function renderBase() {
@@ -404,6 +428,8 @@
             <div class="hero-stat"><strong>${hero().name}</strong><span>командир отряда</span></div>
           </div>
         </section>
+
+        ${renderMainGoal()}
 
         <section class="daily-strip">
           <div class="daily-symbol">${login ? "✓" : "✦"}</div>
@@ -508,6 +534,42 @@
           <button class="btn btn-small ${affordable && (!unlock || owned.level < 10) ? "btn-ghost" : "btn-secondary"}" data-action="hero-upgrade" data-id="${item.id}" ${(!affordable || (!unlock && owned.level >= 10)) ? "disabled" : ""}>${actionText}${unlock ? " · " + fmt(nextCost) : owned.level >= 10 ? "" : " · " + fmt(nextCost)}</button>
         </div>
       </article>`;
+  }
+
+  function renderChronicle() {
+    const totalStars = Object.values(state.campaign.stars).reduce((sum, value) => sum + number(value), 0);
+    const bosses = Object.keys(state.campaign.stars).filter(level => Number(level) % 5 === 0 && number(state.campaign.stars[level]) > 0).length;
+    const rescued = Math.max(0, state.residents.owned.length - 1);
+    const days = Math.max(1, Math.floor((Date.now() - state.chronicle.firstSeenAt) / 86400000) + 1);
+    const milestones = [
+      { title: "Первый рейд", done: state.campaign.wins >= 1, detail: state.campaign.wins >= 1 ? "Вы доказали, что убежище может отбиваться." : "Первый выход ещё впереди." },
+      { title: "Команда выживших", done: rescued >= 1, detail: rescued ? "К убежищу присоединился новый специалист." : "Найдите первого дополнительного жителя." },
+      { title: "Первый босс", done: bosses >= 1, detail: bosses ? "Отряд одолел опасного противника." : "Боссы ждут на каждом пятом секторе." },
+      { title: "Исследователь", done: state.world.claimed.length >= 3, detail: state.world.claimed.length + " из " + DATA.regions.length + " регионов обследовано." },
+      { title: "Последняя стена", done: state.campaign.completed, detail: state.campaign.completed ? "Кампания завершена." : "До финала кампании ещё есть путь." },
+      { title: "Новый цикл", done: state.prestige.level > 0, detail: state.prestige.level + " циклов престижа пройдено." }
+    ];
+    return `<main class="screen">
+      <div class="section-head"><div><div class="eyebrow">ВАША ИСТОРИЯ</div><h1>Хроника выживших</h1></div><div class="level-pill">ЛИЧНОЕ ДЕЛО</div></div>
+      <section class="chronicle-hero"><div class="eyebrow">ИСТОРИЯ УБЕЖИЩА</div><h2>Вы продолжаете держаться.</h2><p>Каждый рейд, найденный регион и спасённый житель становится частью вашей истории. Здесь собраны главные вехи пути.</p><div class="chronicle-stats">
+        <div><strong>${fmt(state.campaign.wins)}</strong><span>побед в рейдах</span></div>
+        <div><strong>${fmt(totalStars)}</strong><span>звёзд кампании</span></div>
+        <div><strong>${fmt(bosses)}</strong><span>побеждённых боссов</span></div>
+        <div><strong>${fmt(rescued)}</strong><span>новых жителей</span></div>
+        <div><strong>${fmt(state.expeditions.claimed.length)}</strong><span>экспедиций</span></div>
+        <div><strong>${fmt(state.defense.wins)}</strong><span>успешных оборон</span></div>
+      </div></section>
+      <section class="panel panel-pad chronicle-meta"><div class="eyebrow">ПРОФИЛЬ КОМАНДИРА</div><div class="equipped-list">
+        <div><span>Дней с начала истории</span><strong>${days}</strong></div>
+        <div><span>Запусков игры</span><strong>${fmt(state.chronicle.sessions)}</strong></div>
+        <div><span>Найдено чертежей</span><strong>${fmt(state.collection.blueprints)}</strong></div>
+        <div><span>Собрано артефактов</span><strong>${fmt(state.collection.artifacts)}</strong></div>
+        <div><span>Предметов в арсенале</span><strong>${fmt(state.armory.owned.length)}</strong></div>
+      </div></section>
+      <div class="building-head"><div><div class="eyebrow">ВАШИ ДОСТИЖЕНИЯ</div><h2>Вехи хроники</h2></div><div class="subtle">${milestones.filter(x=>x.done).length}/${milestones.length}</div></div>
+      <section class="chronicle-timeline">${milestones.map((item,index)=>`<article class="chronicle-milestone ${item.done ? "done" : ""}"><span class="chronicle-marker">${item.done ? "✓" : String(index+1).padStart(2,"0")}</span><div><strong>${item.title}</strong><p>${item.detail}</p></div><span class="chronicle-state">${item.done ? "Завершено" : "Впереди"}</span></article>`).join("")}</section>
+      <section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">СЛЕДУЮЩИЙ ШАГ</div><h2 style="margin:5px 0">${getMainGoal().title}</h2><p class="subtle">${getMainGoal().text}</p><button class="btn btn-primary btn-block" data-action="goal-open" data-target-tab="${getMainGoal().tab}">${getMainGoal().action}</button></section>
+    </main>`;
   }
 
   function renderMissions() {
@@ -1251,6 +1313,36 @@
     if (root) root.innerHTML = "";
   }
 
+  function showOnboardingStep() {
+    const steps = [
+      { title: "Добро пожаловать в убежище", text: "Город пал, но люди ещё держатся. Вы — командир небольшого убежища. Ваша задача — добывать припасы, укреплять базу и постепенно возвращать контроль над городом.", emblem: "⌂", rewards: [["30", "секторов кампании"], ["3", "героя"], ["1", "ваше убежище"]] },
+      { title: "Рейды — путь к ресурсам", text: "На поле 7×7 соединяйте одинаковые фишки. Боеприпасы наносят урон, остальные комбинации приносят материалы. Старайтесь создавать особые фишки и цепочки каскадов.", emblem: "⚑", rewards: [["7×7", "поле боя"], ["19", "ходов"], ["5", "типов фишек"]] },
+      { title: "Развивайте убежище", text: "На главном экране улучшайте здания. Затем открывайте новых жителей и героев, отправляйте экспедиции и исследуйте карту. В разделе «Хроника» всегда можно увидеть свой путь и следующую большую цель.", emblem: "✦", rewards: [["База", "развитие"], ["Мир", "исследование"], ["Цель", "следующий шаг"]] }
+    ];
+    const step = clamp(state.chronicle.onboardingStep, 0, steps.length - 1);
+    const item = steps[step];
+    showModal(item.title, item.text, item.emblem, item.rewards, [
+      { text: "Пропустить обучение", action: "onboarding-skip" },
+      { text: step === steps.length - 1 ? "Начать игру" : "Далее", action: "onboarding-next", primary: true }
+    ]);
+  }
+
+  function advanceOnboarding() {
+    if (state.chronicle.onboardingStep >= 2) {
+      state.chronicle.onboardingCompleted = true;
+      state.chronicle.onboardingStep = 0;
+      activeTab = "campaign";
+      saveGame(true);
+      closeModal();
+      render();
+      showToast("Обучение завершено. Удачи за периметром!");
+      return;
+    }
+    state.chronicle.onboardingStep += 1;
+    saveGame(true);
+    showOnboardingStep();
+  }
+
   function showRules() {
     showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
       [["19", "ходов в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
@@ -1665,12 +1757,13 @@
     else if (activeTab === "armory") body = renderArmory();
     else if (activeTab === "events") body = renderEvents();
     else if (activeTab === "collection") body = renderCollection();
+    else if (activeTab === "chronicle") body = renderChronicle();
     else body = renderMissions();
     app.innerHTML = renderHeader() + body + renderNav();
   }
 
   function setTab(tab) {
-    if (!["base", "campaign", "heroes", "missions", "expeditions", "armory", "events", "collection", "residents", "world", "defense", "command"].includes(tab)) return;
+    if (!["base", "campaign", "heroes", "missions", "chronicle", "expeditions", "armory", "events", "collection", "residents", "world", "defense", "command"].includes(tab)) return;
     activeTab = tab;
     render();
   }
@@ -1730,6 +1823,9 @@
     if (battle && battle.resolving && action !== "show-rules") return;
     switch (action) {
       case "show-rules": showRules(); break;
+      case "goal-open": setTab(actionNode.dataset.targetTab); break;
+      case "onboarding-next": advanceOnboarding(); break;
+      case "onboarding-skip": state.chronicle.onboardingCompleted = true; saveGame(true); closeModal(); break;
       case "daily-login": claimLoginReward(); break;
       case "reward-ad": showRewardedAd(); break;
       case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
@@ -1813,12 +1909,14 @@
         if (!battle) render();
       }
     }, 30000);
+    state.chronicle.sessions += 1;
+    state.chronicle.lastVisitAt = Date.now();
+    saveGame(true);
     if (state.firstLaunch) {
       state.firstLaunch = false;
+      state.chronicle.onboardingStep = 0;
       saveGame(true);
-      showModal("Добро пожаловать в убежище", "Город пал, но люди ещё держатся. Проходите рейды в головоломке, добывайте материалы и восстанавливайте инфраструктуру. Начните с карты рейдов или улучшите штаб.", "⌂",
-        [["7×7", "поле боя"], ["30", "рейдов"], ["3", "героя"]],
-        [{ text: "Вперёд", action: "close-modal", primary: true }]);
+      showOnboardingStep();
     }
   }
 
