@@ -1,0 +1,42 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+global.window = {};
+require("../game-data.js");
+
+const data = window.GAME_DATA;
+assert.ok(data, "window.GAME_DATA must be defined");
+assert.equal(data.balance.boardSize, 7, "board size must be 7");
+assert.equal(data.balance.movesPerBattle, 22, "battle turn limit must be 22");
+assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
+assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
+assert.equal(data.buildings.length, 4, "four buildings are expected");
+assert.equal(data.heroes.length, 3, "three heroes are expected");
+assert.equal(data.missions.length, 3, "three daily missions are expected");
+
+for (const tile of Object.values(data.tiles)) {
+  assert.ok(tile.name && tile.icon && tile.css, "each tile needs a name, icon and css class");
+}
+
+const root = path.resolve(__dirname, "..");
+for (const file of ["index.html", "styles.css", "game-data.js", "app.js", "assets/mark.svg"]) {
+  assert.ok(fs.existsSync(path.join(root, file)), "missing required file: " + file);
+}
+
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+
+assert.ok(html.indexOf("vk-bridge") < html.indexOf("game-data.js"), "VK Bridge must load before game data");
+assert.ok(html.indexOf("game-data.js") < html.indexOf("app.js"), "game data must load before app.js");
+assert.ok(app.includes("VKWebAppInit"), "VK Bridge initialization must exist");
+assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
+assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
+assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
+
+for (const tile of Object.values(data.tiles)) {
+  assert.ok(css.includes(".tile-" + tile.css), "missing tile style: " + tile.css);
+}
+
+console.log("Smoke checks passed: data schema, required files, script order, VK ads hooks and tile styles.");
