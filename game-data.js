@@ -16,7 +16,6 @@ window.GAME_DATA = {
     hydroProductionFood: 7,
     rewardedAdsPerDay: 3,
     rewardedAdScrap: 45,
-    rewardedAdEnergy: 2,
     dailyLogin: { coins: 100, scrap: 25 },
     startingResources: { scrap: 155, food: 130, alloy: 72, coins: 180 }
   },
