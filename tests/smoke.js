@@ -13,7 +13,8 @@ assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
 assert.equal(data.balance.energyCap, 5, "base energy cap must be 5");
 assert.equal(data.balance.energyRegenMs, 20 * 60 * 1000, "energy must regenerate every 20 minutes");
 assert.equal(data.balance.hydroProductionMs, 45 * 60 * 1000, "hydroponics production interval must be 45 minutes");
-assert.equal(Object.keys(data.tiles).length, 4, "four tile types are expected");
+assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
+assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the energy meter");
 assert.equal(data.buildings.length, 4, "four buildings are expected");
 assert.equal(data.heroes.length, 3, "three heroes are expected");
 assert.equal(data.missions.length, 3, "three daily missions are expected");
@@ -37,6 +38,8 @@ assert.ok(app.includes("VKWebAppInit"), "VK Bridge initialization must exist");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
+assert.ok(app.includes('reward === "energy"'), "energy tile reward must update the energy meter");
+assert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
 
 for (const tile of Object.values(data.tiles)) {
   assert.ok(css.includes(".tile-" + tile.css), "missing tile style: " + tile.css);
