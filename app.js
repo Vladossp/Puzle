@@ -1,0 +1,1039 @@
+(() => {
+  "use strict";
+
+  const DATA = window.GAME_DATA;
+  const SAVE_KEY = "last-frontier-save-v1";
+  const TILE_TYPES = Object.keys(DATA.tiles);
+  const BOARD_SIZE = DATA.balance.boardSize;
+  const MAX_ADS = DATA.balance.rewardedAdsPerDay;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const number = (n) => Math.max(0, Math.floor(Number(n) || 0));
+  const fmt = (n) => number(n).toLocaleString("ru-RU");
+
+  let state = null;
+  let activeTab = "base";
+  let selectedLevel = 1;
+  let battle = null;
+  let saveTimer = null;
+  let toastTimer = null;
+  let bridgeInitialized = false;
+  let bannerAttempted = false;
+  let busy = false;
+
+  function todayKey() {
+    const d = new Date();
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  }
+
+  function createDefaultSave() {
+    const now = Date.now();
+    return {
+      version: DATA.version,
+      updatedAt: now,
+      resources: { ...DATA.balance.startingResources },
+      energy: { value: DATA.balance.energyCap, updatedAt: now },
+      campaign: { unlocked: 1, wins: 0, totalMatches: 0 },
+      buildings: { hq: 1, workshop: 1, hydro: 1, depot: 1 },
+      heroes: {
+        rhea: { unlocked: true, level: 1 },
+        mika: { unlocked: false, level: 0 },
+        sana: { unlocked: false, level: 0 }
+      },
+      activeHero: "rhea",
+      daily: { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [] },
+      productionAt: now,
+      firstLaunch: true
+    };
+  }
+
+  function normalizeSave(raw) {
+    const base = createDefaultSave();
+    if (!raw || typeof raw !== "object") return base;
+    const out = { ...base, ...raw };
+    out.version = DATA.version;
+    out.updatedAt = number(raw.updatedAt) || Date.now();
+    out.resources = { ...base.resources, ...(raw.resources || {}) };
+    Object.keys(base.resources).forEach((key) => { out.resources[key] = number(out.resources[key]); });
+    out.energy = { ...base.energy, ...(raw.energy || {}) };
+    out.energy.value = clamp(number(out.energy.value), 0, energyCap(out));
+    out.energy.updatedAt = number(out.energy.updatedAt) || Date.now();
+    out.campaign = { ...base.campaign, ...(raw.campaign || {}) };
+    out.campaign.unlocked = clamp(number(out.campaign.unlocked) || 1, 1, 30);
+    out.campaign.wins = number(out.campaign.wins);
+    out.campaign.totalMatches = number(out.campaign.totalMatches);
+    out.buildings = { ...base.buildings, ...(raw.buildings || {}) };
+    Object.keys(base.buildings).forEach((key) => { out.buildings[key] = clamp(number(out.buildings[key]) || 1, 1, 8); });
+    out.heroes = { ...base.heroes, ...(raw.heroes || {}) };
+    Object.keys(base.heroes).forEach((key) => {
+      const current = raw.heroes && raw.heroes[key] ? raw.heroes[key] : base.heroes[key];
+      out.heroes[key] = { unlocked: !!current.unlocked, level: clamp(number(current.level), 0, 10) };
+      if (out.heroes[key].unlocked && out.heroes[key].level === 0) out.heroes[key].level = 1;
+    });
+    if (!out.heroes[out.activeHero] || !out.heroes[out.activeHero].unlocked) out.activeHero = "rhea";
+    out.daily = { ...base.daily, ...(raw.daily || {}) };
+    out.daily.quests = { ...base.daily.quests, ...((raw.daily && raw.daily.quests) || {}) };
+    out.daily.claimed = Array.isArray(out.daily.claimed) ? out.daily.claimed : [];
+    out.daily.adClaims = number(out.daily.adClaims);
+    out.daily.loginClaimed = !!out.daily.loginClaimed;
+    out.productionAt = number(raw.productionAt) || Date.now();
+    out.firstLaunch = !!raw.firstLaunch;
+    if (out.daily.date !== todayKey()) {
+      out.daily = { date: todayKey(), adClaims: 0, loginClaimed: false, quests: { win: 0, match: 0, upgrade: 0 }, claimed: [] };
+    }
+    return out;
+  }
+
+  function energyCap(source = state) {
+    if (!source) return DATA.balance.energyCap;
+    return DATA.balance.energyCap + Math.max(0, number(source.buildings && source.buildings.hq) - 1);
+  }
+
+  function syncEnergy() {
+    const cap = energyCap();
+    if (state.energy.value >= cap) {
+      state.energy.value = cap;
+      state.energy.updatedAt = Date.now();
+      return;
+    }
+    const now = Date.now();
+    const elapsed = Math.max(0, now - state.energy.updatedAt);
+    const gained = Math.floor(elapsed / DATA.balance.energyRegenMs);
+    if (gained > 0) {
+      state.energy.value = Math.min(cap, state.energy.value + gained);
+      state.energy.updatedAt += gained * DATA.balance.energyRegenMs;
+    }
+    if (state.energy.value >= cap) state.energy.updatedAt = now;
+  }
+
+  function syncProduction() {
+    const now = Date.now();
+    const hydroLevel = number(state.buildings.hydro);
+    const interval = DATA.balance.hydroProductionMs;
+    const cycles = Math.min(24, Math.floor(Math.max(0, now - state.productionAt) / interval));
+    if (cycles > 0) {
+      state.resources.food += cycles * DATA.balance.hydroProductionFood * hydroLevel;
+      state.productionAt += cycles * interval;
+    }
+  }
+
+  function readLocalSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      return raw ? normalizeSave(JSON.parse(raw)) : createDefaultSave();
+    } catch (error) {
+      console.warn("Local save could not be read", error);
+      return createDefaultSave();
+    }
+  }
+
+  async function readVKSave() {
+    const bridge = window.vkBridge;
+    if (!bridge || typeof bridge.send !== "function") return null;
+    try {
+      const response = await bridge.send("VKWebAppStorageGet", { keys: [SAVE_KEY] });
+      const entry = Array.isArray(response.keys) ? response.keys.find((item) => item.key === SAVE_KEY) : null;
+      if (!entry || !entry.value) return null;
+      return normalizeSave(JSON.parse(entry.value));
+    } catch (error) {
+      console.info("VK cloud storage is not available; local save will be used.", error);
+      return null;
+    }
+  }
+
+  function persistLocal() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (error) {
+      console.warn("Local save could not be written", error);
+      showToast("Не удалось сохранить данные на устройстве");
+    }
+  }
+
+  function saveGame(immediate = false) {
+    if (!state) return;
+    state.updatedAt = Date.now();
+    persistLocal();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      const bridge = window.vkBridge;
+      if (!bridge || typeof bridge.send !== "function") return;
+      try {
+        await bridge.send("VKWebAppStorageSet", { key: SAVE_KEY, value: JSON.stringify(state) });
+      } catch (error) {
+        console.info("VK cloud save failed; local save is safe.", error);
+      }
+    }, immediate ? 0 : 800);
+  }
+
+  async function initializeBridge() {
+    const bridge = window.vkBridge;
+    if (!bridge || typeof bridge.send !== "function") return;
+    try {
+      await bridge.send("VKWebAppInit", {});
+      bridgeInitialized = true;
+      showBanner();
+    } catch (error) {
+      console.info("The game is running outside the VK client.", error);
+    }
+  }
+
+  async function showBanner() {
+    if (bannerAttempted) return;
+    bannerAttempted = true;
+    const bridge = window.vkBridge;
+    if (!bridge || !bridgeInitialized) return;
+    try {
+      const check = await bridge.send("VKWebAppCheckBannerAd");
+      if (check && check.result === true) {
+        await bridge.send("VKWebAppShowBannerAd", {
+          banner_location: "bottom",
+          layout_type: "resize",
+          height_type: "compact",
+          orientation: "horizontal"
+        });
+      }
+    } catch (error) {
+      console.info("Sticky banner is unavailable in this client.", error);
+    }
+  }
+
+  async function showRewardedAd() {
+    if (busy) return;
+    if (state.daily.adClaims >= MAX_ADS) {
+      showToast("На сегодня доступно не больше " + MAX_ADS + " рекламных поставок.");
+      return;
+    }
+    const bridge = window.vkBridge;
+    if (!bridge || !bridgeInitialized) {
+      showToast("Бонусная реклама доступна при запуске игры внутри ВКонтакте.");
+      return;
+    }
+    busy = true;
+    render();
+    try {
+      const availability = await bridge.send("VKWebAppCheckNativeAds", { ad_format: "reward" });
+      if (!availability || availability.result !== true) {
+        showToast("Сейчас нет доступного видео. Попробуйте позже.");
+        return;
+      }
+      const result = await bridge.send("VKWebAppShowNativeAds", { ad_format: "reward" });
+      if (!result || result.result !== true) {
+        showToast("Видео не завершено — награда не начислена.");
+        return;
+      }
+      state.daily.adClaims += 1;
+      state.resources.scrap += DATA.balance.rewardedAdScrap;
+      state.energy.value = Math.min(energyCap(), state.energy.value + DATA.balance.rewardedAdEnergy);
+      state.energy.updatedAt = Date.now();
+      saveGame(true);
+      showToast("Поставка получена: +" + DATA.balance.rewardedAdScrap + " деталей и +" + DATA.balance.rewardedAdEnergy + " энергии.");
+    } catch (error) {
+      console.warn("Rewarded ad was not completed", error);
+      showToast("Не удалось показать рекламу. Награда не начислена.");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  function hero() {
+    return DATA.heroes.find((item) => item.id === state.activeHero) || DATA.heroes[0];
+  }
+
+  function heroLevel() {
+    const item = state.heroes[state.activeHero];
+    return item && item.unlocked ? item.level : 1;
+  }
+
+  function buildingCost(building) {
+    const level = number(state.buildings[building.id]) || 1;
+    const scale = Math.pow(building.costScale, level - 1);
+    const cost = {};
+    Object.keys(building.baseCost).forEach((key) => { cost[key] = Math.floor(building.baseCost[key] * scale); });
+    return cost;
+  }
+
+  function canAfford(cost) {
+    return Object.keys(cost).every((key) => number(state.resources[key]) >= cost[key]);
+  }
+
+  function spend(cost) {
+    if (!canAfford(cost)) return false;
+    Object.keys(cost).forEach((key) => { state.resources[key] -= cost[key]; });
+    return true;
+  }
+
+  function costMarkup(cost) {
+    const labels = { scrap: "дет.", food: "пров.", alloy: "спл." };
+    return Object.keys(cost).map((key) => fmt(cost[key]) + " " + labels[key]).join(" · ");
+  }
+
+  function renderHeader() {
+    const cap = energyCap();
+    return `
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">ЛР</div>
+          <div class="brand-copy">
+            <div class="brand-name">ПОСЛЕДНИЙ РУБЕЖ</div>
+            <div class="brand-sub">СЕКТОР 07 · УБЕЖИЩЕ</div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" data-action="show-rules" aria-label="Правила">?</button>
+        </div>
+      </header>
+      <section class="resources" aria-label="Ресурсы">
+        <div class="resource energy"><div class="resource-top"><i class="resource-icon">ϟ</i> Энергия</div><div class="resource-value">${fmt(state.energy.value)} / ${fmt(cap)}</div></div>
+        <div class="resource scrap"><div class="resource-top"><i class="resource-icon">⚙</i> Детали</div><div class="resource-value">${fmt(state.resources.scrap)}</div></div>
+        <div class="resource food"><div class="resource-top"><i class="resource-icon">✚</i> Провизия</div><div class="resource-value">${fmt(state.resources.food)}</div></div>
+        <div class="resource alloy"><div class="resource-top"><i class="resource-icon">⬡</i> Сплав</div><div class="resource-value">${fmt(state.resources.alloy)}</div></div>
+      </section>`;
+  }
+
+  function renderNav() {
+    const tabs = [
+      { id: "base", icon: "⌂", name: "Убежище" },
+      { id: "campaign", icon: "⚑", name: "Рейды" },
+      { id: "heroes", icon: "◈", name: "Отряд" },
+      { id: "missions", icon: "☷", name: "Задачи" }
+    ];
+    return `<nav class="nav" aria-label="Основное меню">${tabs.map((tab) => `
+      <button class="nav-btn ${activeTab === tab.id ? "active" : ""}" data-tab="${tab.id}">
+        <span class="nav-icon">${tab.icon}</span><span>${tab.name}</span>
+      </button>`).join("")}</nav>`;
+  }
+
+  function renderBase() {
+    const login = state.daily.loginClaimed;
+    return `
+      <main class="screen">
+        <section class="hero-card">
+          <div class="hero-kicker"><span class="status-dot"></span> СИГНАЛ СТАБИЛЕН · СЕКТОР 07</div>
+          <div>
+            <div class="hero-title">Здесь начинается<br>новая жизнь.</div>
+            <div class="hero-desc">Убежище держится. Отряду нужны припасы, а за стенами всё ещё опасно.</div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="tree one"></div><div class="tree two"></div><div class="wall left"></div><div class="wall right"></div>
+            <div class="tower"></div><div class="tower-light"></div>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><strong>${state.campaign.unlocked} / 30</strong><span>сектор открыт</span></div>
+            <div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед в рейдах</span></div>
+            <div class="hero-stat"><strong>${hero().name}</strong><span>командир отряда</span></div>
+          </div>
+        </section>
+
+        <section class="daily-strip">
+          <div class="daily-symbol">${login ? "✓" : "✦"}</div>
+          <div class="daily-copy"><strong>${login ? "Ежедневный паёк получен" : "Ежедневный паёк"}</strong><span>${login ? "До следующего пополнения осталось немного времени." : "+100 жетонов и +25 деталей за вход."}</span></div>
+          <button class="btn btn-small ${login ? "btn-secondary" : "btn-primary"}" data-action="daily-login" ${login ? "disabled" : ""}>${login ? "Получено" : "Забрать"}</button>
+        </section>
+
+        <div class="building-head"><div><div class="eyebrow">Инфраструктура</div><h2>Развитие убежища</h2></div><div class="subtle">Уровень штаба ${state.buildings.hq}/8</div></div>
+        <section class="building-grid">${DATA.buildings.map((item) => renderBuilding(item)).join("")}</section>
+
+        <section class="reward-ad-card">
+          <div class="ad-icon">▶</div>
+          <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Посмотрите видео и получите +45 деталей и +2 энергии.</span></div>
+          <button class="btn btn-small btn-secondary" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>Смотреть</button>
+        </section>
+        <p class="footer-note">Гидропоника производит провизию, пока вас нет. Энергия восстанавливается со временем. Прогресс хранится на устройстве и синхронизируется с VK, когда это доступно.</p>
+      </main>`;
+  }
+
+  function renderBuilding(building) {
+    const level = state.buildings[building.id] || 1;
+    const cost = buildingCost(building);
+    const maxed = level >= 8;
+    const afford = canAfford(cost);
+    return `
+      <article class="building">
+        <div class="building-top"><div class="building-icon">${building.icon}</div><span class="level-pill">УР. ${level}/8</span></div>
+        <div class="building-name">${building.name}</div>
+        <div class="building-desc">${building.description}</div>
+        <div class="building-cost">${maxed ? "Максимальный уровень" : "Цена: " + costMarkup(cost)}</div>
+        <button class="btn btn-small ${afford && !maxed ? "btn-primary" : "btn-secondary"}" data-action="upgrade-building" data-id="${building.id}" ${maxed || !afford ? "disabled" : ""}>${maxed ? "Улучшено" : "Улучшить"}</button>
+      </article>`;
+  }
+
+  function renderCampaign() {
+    const level = selectedLevel;
+    const unlocked = state.campaign.unlocked;
+    const enemy = DATA.enemies[(level - 1) % DATA.enemies.length];
+    const hp = enemyHP(level);
+    return `
+      <main class="screen">
+        <div class="section-head"><div><div class="eyebrow">Внешний периметр</div><h1>Карта рейдов</h1></div><div class="subtle">Сектор ${String(level).padStart(2, "0")} / 30</div></div>
+        <section class="campaign-hero">
+          <div class="campaign-chapter">ГЛАВА 01 · ЗАРОСШИЙ ГОРОД</div>
+          <h2>За стенами убежища</h2>
+          <p>Каждый рейд открывает следующий участок города. Собирайте боеприпасы, добывайте материалы и возвращайтесь с припасами.</p>
+        </section>
+        <div class="level-track" aria-label="Уровни кампании">
+          ${Array.from({ length: 12 }, (_, index) => {
+            const n = index + 1;
+            const isUnlocked = n <= unlocked;
+            return `<button class="level-node ${isUnlocked ? "unlocked" : ""} ${selectedLevel === n ? "current" : ""}" data-action="select-level" data-level="${n}" ${isUnlocked ? "" : "disabled"}><span>${isUnlocked ? n : "•"}</span><small>${n % 5 === 0 ? "БОСС" : "РЕЙД"}</small></button>`;
+          }).join("")}
+        </div>
+        <section class="panel panel-pad">
+          <div class="eyebrow">Цель рейда</div>
+          <div class="level-info">
+            <div class="enemy-row">
+              <div class="enemy-avatar">${enemy.icon}</div>
+              <div><h2>${enemy.name}</h2><div class="subtle">${enemy.subtitle}</div><div class="subtle">Прочность цели: ${fmt(hp)} ед.</div></div>
+            </div>
+            <span class="level-pill">${level % 5 === 0 ? "БОСС" : "УГРОЗА"}</span>
+          </div>
+          <div class="subtle">Победа приносит детали, провизию, сплав и жетоны. За поражение энергия не возвращается.</div>
+          <div class="action-row">
+            <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 ? "disabled" : ""}>Начать рейд · 1 энергия</button>
+          </div>
+          <p class="footer-note">Доступно уровней: ${unlocked}. Следующая территория откроется после победы.</p>
+        </section>
+      </main>`;
+  }
+
+  function renderHeroes() {
+    return `
+      <main class="screen">
+        <div class="section-head"><div><div class="eyebrow">Команда убежища</div><h1>Выберите бойца</h1></div><div class="subtle">${DATA.heroes.filter((h) => state.heroes[h.id].unlocked).length} / 3</div></div>
+        <p class="subtle" style="margin:0 2px 13px">У каждого героя свой стиль поддержки. Выбранный боец сопровождает вас во всех рейдах.</p>
+        <section class="hero-list">${DATA.heroes.map((item) => renderHero(item)).join("")}</section>
+        <p class="footer-note">Уровень героя повышает эффективность его пассивного бонуса. Особые навыки можно применить один раз за рейд.</p>
+      </main>`;
+  }
+
+  function renderHero(item) {
+    const owned = state.heroes[item.id];
+    const isActive = state.activeHero === item.id;
+    const unlock = !owned.unlocked;
+    const nextCost = unlock ? item.unlockCost : 160 + owned.level * 120;
+    const affordable = state.resources.coins >= nextCost;
+    const actionText = unlock ? "Открыть" : owned.level >= 10 ? "Максимум" : "Улучшить";
+    return `
+      <article class="hero-item">
+        <div class="hero-portrait">${item.icon}</div>
+        <div class="hero-meta">
+          <strong>${item.name} · ${item.role}</strong>
+          <span>${item.rarity} ${owned.unlocked ? "· уровень " + owned.level : "· пока не в отряде"}</span>
+          <small>${item.passive}</small>
+        </div>
+        <div class="hero-actions">
+          ${owned.unlocked ? `<button class="btn btn-small ${isActive ? "btn-primary" : "btn-secondary"}" data-action="select-hero" data-id="${item.id}">${isActive ? "Выбран" : "Выбрать"}</button>` : ""}
+          <button class="btn btn-small ${affordable && (!unlock || owned.level < 10) ? "btn-ghost" : "btn-secondary"}" data-action="hero-upgrade" data-id="${item.id}" ${(!affordable || (!unlock && owned.level >= 10)) ? "disabled" : ""}>${actionText}${unlock ? " · " + fmt(nextCost) : owned.level >= 10 ? "" : " · " + fmt(nextCost)}</button>
+        </div>
+      </article>`;
+  }
+
+  function renderMissions() {
+    return `
+      <main class="screen">
+        <div class="section-head"><div><div class="eyebrow">План на сегодня</div><h1>Задачи убежища</h1></div><div class="level-pill">СЕГОДНЯ</div></div>
+        <section class="daily-strip" style="margin:0 0 12px">
+          <div class="daily-symbol">✦</div><div class="daily-copy"><strong>Ежедневная цель</strong><span>Выполняйте задачи, чтобы получать жетоны и материалы.</span></div>
+        </section>
+        <section class="mission-list">${DATA.missions.map((mission) => renderMission(mission)).join("")}</section>
+        <section class="panel panel-pad" style="margin-top:12px">
+          <div class="eyebrow">Поддержка с воздуха</div>
+          <h2 style="margin:5px 0">Рекламная поставка</h2>
+          <p class="subtle">За просмотр видео можно получить дополнительную энергию и детали. Не больше ${MAX_ADS} успешных просмотров в сутки.</p>
+          <div class="action-row"><button class="btn btn-secondary btn-block" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Получить поставку · ${state.daily.adClaims}/${MAX_ADS}</button></div>
+        </section>
+      </main>`;
+  }
+
+  function renderMission(mission) {
+    const progress = clamp(number(state.daily.quests[mission.id]), 0, mission.target);
+    const claimed = state.daily.claimed.includes(mission.id);
+    const done = progress >= mission.target;
+    return `
+      <article class="mission">
+        <div class="mission-head"><div class="mission-name">${mission.title}</div><div class="mission-reward">${mission.rewardText}</div></div>
+        <p class="subtle" style="margin-top:4px">${mission.description}</p>
+        <div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(progress / mission.target * 100)}%"></span></div><small>${progress}/${mission.target}</small></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-small ${done && !claimed ? "btn-primary" : "btn-secondary"}" data-action="claim-mission" data-id="${mission.id}" ${!done || claimed ? "disabled" : ""}>${claimed ? "Получено" : "Забрать"}</button></div>
+      </article>`;
+  }
+
+  function enemyHP(level) {
+    const boss = level % 5 === 0;
+    return Math.floor((118 + (level - 1) * 24) * (boss ? 1.65 : 1));
+  }
+
+  function createTile() {
+    return TILE_TYPES[Math.floor(Math.random() * TILE_TYPES.length)];
+  }
+
+  function hasMatchAt(board, row, col) {
+    const value = board[row][col];
+    return (col >= 2 && board[row][col - 1] === value && board[row][col - 2] === value) ||
+      (row >= 2 && board[row - 1][col] === value && board[row - 2][col] === value);
+  }
+
+  function createBoard() {
+    const board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+    for (let r = 0; r < BOARD_SIZE; r += 1) {
+      for (let c = 0; c < BOARD_SIZE; c += 1) {
+        let candidate = createTile();
+        let tries = 0;
+        while (tries < 20) {
+          board[r][c] = candidate;
+          if (!hasMatchAt(board, r, c)) break;
+          candidate = createTile();
+          tries += 1;
+        }
+        board[r][c] = candidate;
+      }
+    }
+    return board;
+  }
+
+  function scanMatches(board) {
+    const matches = new Set();
+    const lines = [];
+    for (let r = 0; r < BOARD_SIZE; r += 1) {
+      let start = 0;
+      while (start < BOARD_SIZE) {
+        let end = start + 1;
+        while (end < BOARD_SIZE && board[r][end] === board[r][start]) end += 1;
+        if (board[r][start] && end - start >= 3) {
+          const line = [];
+          for (let c = start; c < end; c += 1) {
+            const key = r + "," + c;
+            matches.add(key);
+            line.push([r, c]);
+          }
+          lines.push(line);
+        }
+        start = end;
+      }
+    }
+    for (let c = 0; c < BOARD_SIZE; c += 1) {
+      let start = 0;
+      while (start < BOARD_SIZE) {
+        let end = start + 1;
+        while (end < BOARD_SIZE && board[end][c] === board[start][c]) end += 1;
+        if (board[start][c] && end - start >= 3) {
+          const line = [];
+          for (let r = start; r < end; r += 1) {
+            const key = r + "," + c;
+            matches.add(key);
+            line.push([r, c]);
+          }
+          lines.push(line);
+        }
+        start = end;
+      }
+    }
+    return { matches, lines };
+  }
+
+  function hasAnyMove(board) {
+    for (let r = 0; r < BOARD_SIZE; r += 1) {
+      for (let c = 0; c < BOARD_SIZE; c += 1) {
+        if (c + 1 < BOARD_SIZE) {
+          [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
+          const found = scanMatches(board).matches.size > 0;
+          [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
+          if (found) return true;
+        }
+        if (r + 1 < BOARD_SIZE) {
+          [board[r][c], board[r + 1][c]] = [board[r + 1][c], board[r][c]];
+          const found = scanMatches(board).matches.size > 0;
+          [board[r][c], board[r + 1][c]] = [board[r + 1][c], board[r][c]];
+          if (found) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function startBattle(level = selectedLevel) {
+    syncEnergy();
+    if (level > state.campaign.unlocked) {
+      showToast("Сначала завершите предыдущий рейд.");
+      return;
+    }
+    if (state.energy.value < 1) {
+      showToast("Недостаточно энергии. Она восстановится со временем.");
+      return;
+    }
+    state.energy.value -= 1;
+    if (state.energy.value < energyCap()) state.energy.updatedAt = Date.now();
+    const enemy = DATA.enemies[(level - 1) % DATA.enemies.length];
+    battle = {
+      level,
+      enemy: enemy.name,
+      enemyIcon: enemy.icon,
+      hp: enemyHP(level),
+      maxHp: enemyHP(level),
+      moves: DATA.balance.movesPerBattle,
+      board: createBoard(),
+      selected: null,
+      resolving: false,
+      skillUsed: false,
+      comboCount: 0
+    };
+    saveGame(true);
+    activeTab = "campaign";
+    render();
+  }
+
+  function renderBattle() {
+    if (!battle) return "";
+    const hpPercent = clamp(Math.round(battle.hp / battle.maxHp * 100), 0, 100);
+    const currentHero = hero();
+    const skill = heroSkill(currentHero.id);
+    const skillLabel = currentHero.id === "rhea" ? "Прицельный удар" : currentHero.id === "mika" ? "Полевой разбор" : "Тактическая передышка";
+    const boardMarkup = battle.board.map((row, r) => row.map((type, c) => {
+      const data = DATA.tiles[type];
+      const isSelected = battle.selected && battle.selected[0] === r && battle.selected[1] === c;
+      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""}" data-cell data-row="${r}" data-col="${c}" aria-label="${data.name}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span></button>`;
+    }).join("")).join("");
+    return `
+      <main class="screen">
+        <div class="battle-top"><button class="battle-back" data-action="leave-battle">← Выйти из боя</button><div class="battle-count">ХОДЫ: ${battle.moves}</div></div>
+        <section class="battle-objective">
+          <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow">Противник · рейд ${battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span style="width:${hpPercent}%"></span></div><div class="subtle">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
+          <span class="level-pill">${battle.level % 5 === 0 ? "БОСС" : "ЦЕЛЬ"}</span>
+        </section>
+        <div class="board-wrap"><div class="board" aria-label="Игровое поле">${boardMarkup}</div>
+          <div class="board-legend">
+            <span class="legend-item"><i class="legend-dot" style="--dot:#bd7b68"></i> Урон</span>
+            <span class="legend-item"><i class="legend-dot" style="--dot:#8ca99a"></i> Детали</span>
+            <span class="legend-item"><i class="legend-dot" style="--dot:#9cbd77"></i> Провизия</span>
+            <span class="legend-item"><i class="legend-dot" style="--dot:#7caec7"></i> Сплав</span>
+            <span class="legend-item"><i class="legend-dot" style="--dot:#c8a86a"></i> Энергия</span>
+          </div>
+        </div>
+        <div class="battle-controls">
+          <button class="btn btn-secondary" data-action="hero-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
+          <button class="btn btn-ghost" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Поставка</button>
+        </div>
+        <p class="battle-tip">Меняйте местами соседние элементы. Собирайте от трёх одинаковых, чтобы атаковать и добывать ресурсы. Четыре и более в линии дают усиленный эффект.</p>
+      </main>`;
+  }
+
+  function heroSkill(heroId) {
+    if (heroId === "rhea") return { damage: 52 };
+    if (heroId === "mika") return { scrap: 55, alloy: 25 };
+    return { moves: 3 };
+  }
+
+  function useHeroSkill() {
+    if (!battle || battle.skillUsed) return;
+    const skill = heroSkill(state.activeHero);
+    if (skill.damage) {
+      battle.hp = Math.max(0, battle.hp - skill.damage);
+      battle.skillUsed = true;
+      showToast("Прицельный удар: -" + skill.damage + " прочности.");
+      if (battle.hp <= 0) return winBattle();
+    } else if (skill.scrap) {
+      state.resources.scrap += skill.scrap;
+      state.resources.alloy += skill.alloy;
+      battle.skillUsed = true;
+      showToast("Полевой разбор: детали и сплав собраны.");
+    } else {
+      battle.moves += skill.moves;
+      battle.skillUsed = true;
+      showToast("Медик поддержала отряд: +" + skill.moves + " хода.");
+    }
+    saveGame(true);
+    render();
+  }
+
+  function tileRewards(type, count, multiplier) {
+    const reward = DATA.tiles[type].reward;
+    if (!reward) return;
+    const value = Math.max(1, Math.floor(count * multiplier));
+    state.resources[reward] = number(state.resources[reward]) + value;
+  }
+
+  function resolveMatches() {
+    let cascades = 0;
+    let totalCleared = 0;
+    while (cascades < 8 && battle && battle.hp > 0) {
+      const scanned = scanMatches(battle.board);
+      if (scanned.matches.size === 0) break;
+      const clearSet = new Set(scanned.matches);
+      let longLineCount = 0;
+      scanned.lines.forEach((line) => {
+        if (line.length >= 4) {
+          longLineCount += 1;
+          if (line[0][0] === line[line.length - 1][0]) {
+            const row = line[0][0];
+            for (let c = 0; c < BOARD_SIZE; c += 1) clearSet.add(row + "," + c);
+          } else {
+            const col = line[0][1];
+            for (let r = 0; r < BOARD_SIZE; r += 1) clearSet.add(r + "," + col);
+          }
+        }
+      });
+
+      const counts = Object.fromEntries(TILE_TYPES.map((type) => [type, 0]));
+      clearSet.forEach((key) => {
+        const [r, c] = key.split(",").map(Number);
+        const type = battle.board[r][c];
+        if (type) counts[type] += 1;
+      });
+      const cleared = clearSet.size;
+      totalCleared += cleared;
+      const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
+      const lootMultiplier = 1 + (state.activeHero === "mika" ? 0.15 : 0);
+      TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
+
+      const baseDamage = cleared * 3;
+      const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08);
+      const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
+      const heroMultiplier = state.activeHero === "rhea" ? 1.12 : 1;
+      const comboDamage = longLineCount * 12;
+      const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + comboDamage) * hqMultiplier * heroMultiplier));
+      battle.hp = Math.max(0, battle.hp - damage);
+      battle.comboCount += 1;
+      state.campaign.totalMatches += 1;
+      updateQuest("match", 1);
+
+      for (let r = 0; r < BOARD_SIZE; r += 1) {
+        for (let c = 0; c < BOARD_SIZE; c += 1) {
+          if (clearSet.has(r + "," + c)) battle.board[r][c] = null;
+        }
+      }
+      for (let c = 0; c < BOARD_SIZE; c += 1) {
+        const remaining = [];
+        for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
+          if (battle.board[r][c]) remaining.push(battle.board[r][c]);
+        }
+        for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
+          battle.board[r][c] = remaining[BOARD_SIZE - 1 - r] || createTile();
+        }
+      }
+      cascades += 1;
+    }
+    if (battle && battle.hp > 0 && !hasAnyMove(battle.board)) {
+      battle.board = createBoard();
+      showToast("Поле обновлено — новые комбинации готовы.");
+    }
+    return totalCleared;
+  }
+
+  function tapTile(row, col) {
+    if (!battle || battle.resolving) return;
+    if (!battle.selected) {
+      battle.selected = [row, col];
+      render();
+      return;
+    }
+    const [oldRow, oldCol] = battle.selected;
+    if (oldRow === row && oldCol === col) {
+      battle.selected = null;
+      render();
+      return;
+    }
+    if (Math.abs(oldRow - row) + Math.abs(oldCol - col) !== 1) {
+      battle.selected = [row, col];
+      render();
+      return;
+    }
+    const oldValue = battle.board[oldRow][oldCol];
+    battle.board[oldRow][oldCol] = battle.board[row][col];
+    battle.board[row][col] = oldValue;
+    if (scanMatches(battle.board).matches.size === 0) {
+      battle.board[row][col] = battle.board[oldRow][oldCol];
+      battle.board[oldRow][oldCol] = oldValue;
+      battle.selected = [row, col];
+      render();
+      showToast("Такой ход не создаёт комбинацию.");
+      return;
+    }
+    battle.selected = null;
+    battle.moves -= 1;
+    battle.resolving = true;
+    resolveMatches();
+    if (battle && battle.hp <= 0) return winBattle();
+    if (battle && battle.moves <= 0) return loseBattle();
+    battle.resolving = false;
+    saveGame(true);
+    render();
+  }
+
+  function updateQuest(id, amount = 1) {
+    const mission = DATA.missions.find((item) => item.id === id);
+    if (!mission || state.daily.claimed.includes(id)) return;
+    state.daily.quests[id] = Math.min(mission.target, number(state.daily.quests[id]) + amount);
+  }
+
+  function upgradeBuilding(id) {
+    const building = DATA.buildings.find((item) => item.id === id);
+    if (!building) return;
+    const level = state.buildings[id] || 1;
+    if (level >= 8) return showToast("Это здание уже полностью улучшено.");
+    const cost = buildingCost(building);
+    if (!spend(cost)) return showToast("Не хватает ресурсов для улучшения.");
+    state.buildings[id] = level + 1;
+    updateQuest("upgrade", 1);
+    if (id === "hq") syncEnergy();
+    saveGame(true);
+    render();
+    showToast(building.name + " улучшен до уровня " + (level + 1) + ".");
+  }
+
+  function upgradeHero(id) {
+    const heroData = DATA.heroes.find((item) => item.id === id);
+    const owned = state.heroes[id];
+    if (!heroData || !owned) return;
+    if (!owned.unlocked) {
+      if (state.resources.coins < heroData.unlockCost) return showToast("Не хватает жетонов.");
+      state.resources.coins -= heroData.unlockCost;
+      owned.unlocked = true;
+      owned.level = 1;
+      saveGame(true);
+      render();
+      showToast(heroData.name + " присоединилась к отряду.");
+      return;
+    }
+    if (owned.level >= 10) return;
+    const cost = 160 + owned.level * 120;
+    if (state.resources.coins < cost) return showToast("Не хватает жетонов.");
+    state.resources.coins -= cost;
+    owned.level += 1;
+    saveGame(true);
+    render();
+    showToast(heroData.name + " повышает уровень.");
+  }
+
+  function selectHero(id) {
+    if (!state.heroes[id] || !state.heroes[id].unlocked) return;
+    state.activeHero = id;
+    saveGame(true);
+    render();
+    showToast("В отряде теперь " + hero().name + ".");
+  }
+
+  function claimLoginReward() {
+    if (state.daily.loginClaimed) return;
+    state.daily.loginClaimed = true;
+    state.resources.coins += DATA.balance.dailyLogin.coins;
+    state.resources.scrap += DATA.balance.dailyLogin.scrap;
+    saveGame(true);
+    render();
+    showToast("Паёк получен: +100 жетонов и +25 деталей.");
+  }
+
+  function claimMission(id) {
+    const mission = DATA.missions.find((item) => item.id === id);
+    if (!mission || state.daily.claimed.includes(id)) return;
+    if (number(state.daily.quests[id]) < mission.target) return;
+    Object.keys(mission.reward).forEach((key) => {
+      if (key === "coins") state.resources.coins += mission.reward[key];
+      else state.resources[key] = number(state.resources[key]) + mission.reward[key];
+    });
+    state.daily.claimed.push(id);
+    saveGame(true);
+    render();
+    showToast("Награда за задачу получена.");
+  }
+
+  function winBattle() {
+    if (!battle) return;
+    const level = battle.level;
+    const reward = {
+      scrap: 55 + level * 7,
+      food: 35 + level * 5,
+      alloy: 20 + level * 3,
+      coins: 45 + level * 8
+    };
+    state.resources.scrap += reward.scrap;
+    state.resources.food += reward.food;
+    state.resources.alloy += reward.alloy;
+    state.resources.coins += reward.coins;
+    state.campaign.wins += 1;
+    state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
+    updateQuest("win", 1);
+    battle = null;
+    selectedLevel = Math.min(30, Math.max(level + 1, state.campaign.unlocked));
+    saveGame(true);
+    render();
+    showModal("Победа!", "Отряд вернулся с припасами. Следующий участок города отмечен на карте.", "✦",
+      [["+" + fmt(reward.scrap), "детали"], ["+" + fmt(reward.food), "провизия"], ["+" + fmt(reward.alloy), "сплав"], ["+" + fmt(reward.coins), "жетоны"]],
+      [{ text: "Следующий рейд", action: "next-level", primary: true }, { text: "В убежище", action: "close-modal" }]);
+  }
+
+  function loseBattle() {
+    if (!battle) return;
+    const level = battle.level;
+    battle = null;
+    saveGame(true);
+    render();
+    showModal("Отряд отступил", "Ходы закончились, но разведка сохранила маршрут. Пополните энергию и попробуйте ещё раз.", "↻",
+      [["0", "награда"], ["1", "энергия за попытку"]],
+      [{ text: "Повторить рейд", action: "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
+  }
+
+  function leaveBattle() {
+    if (!battle) return;
+    const level = battle.level;
+    battle = null;
+    saveGame(true);
+    selectedLevel = level;
+    render();
+    showToast("Рейд прерван. Энергия за попытку не возвращается.");
+  }
+
+  function showModal(title, message, emblem, rewards, actions) {
+    let root = $("#modal-root");
+    if (!root) {
+      root = document.createElement("div");
+      root.id = "modal-root";
+      document.body.appendChild(root);
+    }
+    root.innerHTML = `
+      <div class="modal-backdrop" data-action="modal-backdrop">
+        <section class="modal" role="dialog" aria-modal="true" aria-label="${title}">
+          <div class="modal-emblem">${emblem}</div>
+          <h2>${title}</h2>
+          <p>${message}</p>
+          <div class="modal-rewards">${rewards.map((item) => `<div><strong>${item[0]}</strong><br><span style="font-size:9px;color:#a8baad">${item[1]}</span></div>`).join("")}</div>
+          <div class="modal-actions">${actions.map((action) => `<button class="btn ${action.primary ? "btn-primary" : "btn-secondary"} btn-block" data-action="${action.action}" ${action.level ? 'data-level="' + action.level + '"' : ""}>${action.text}</button>`).join("")}</div>
+        </section>
+      </div>`;
+  }
+
+  function closeModal() {
+    const root = $("#modal-root");
+    if (root) root.innerHTML = "";
+  }
+
+  function showRules() {
+    showModal("Как играть", "Меняйте местами соседние элементы, чтобы собрать три или больше одинаковых. Боеприпасы наносят больше урона, остальные комбинации добывают ресурсы. Линия из четырёх и более элементов усиливает эффект. Развивайте здания и выбирайте героя под свой стиль.", "⌘",
+      [["22", "хода в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
+      [{ text: "Понятно", action: "close-modal", primary: true }]);
+  }
+
+  function showToast(message) {
+    const element = $("#toast");
+    if (!element) return;
+    element.textContent = message;
+    element.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
+  }
+
+  function render() {
+    if (!state) return;
+    syncEnergy();
+    syncProduction();
+    const app = $("#app");
+    if (battle) {
+      app.innerHTML = renderHeader() + renderBattle();
+      return;
+    }
+    let body = "";
+    if (activeTab === "base") body = renderBase();
+    else if (activeTab === "campaign") body = renderCampaign();
+    else if (activeTab === "heroes") body = renderHeroes();
+    else body = renderMissions();
+    app.innerHTML = renderHeader() + body + renderNav();
+  }
+
+  function setTab(tab) {
+    if (!["base", "campaign", "heroes", "missions"].includes(tab)) return;
+    activeTab = tab;
+    render();
+  }
+
+  function onClick(event) {
+    const cell = event.target.closest("[data-cell]");
+    if (cell) {
+      tapTile(number(cell.dataset.row), number(cell.dataset.col));
+      return;
+    }
+    const tab = event.target.closest("[data-tab]");
+    if (tab && !battle) {
+      setTab(tab.dataset.tab);
+      return;
+    }
+    const actionNode = event.target.closest("[data-action]");
+    if (!actionNode) return;
+    const action = actionNode.dataset.action;
+    if (action === "modal-backdrop" && event.target === actionNode) return closeModal();
+    switch (action) {
+      case "show-rules": showRules(); break;
+      case "daily-login": claimLoginReward(); break;
+      case "reward-ad": showRewardedAd(); break;
+      case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
+      case "select-level": selectedLevel = number(actionNode.dataset.level); render(); break;
+      case "start-battle": startBattle(selectedLevel); break;
+      case "leave-battle": leaveBattle(); break;
+      case "hero-skill": useHeroSkill(); break;
+      case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
+      case "select-hero": selectHero(actionNode.dataset.id); break;
+      case "claim-mission": claimMission(actionNode.dataset.id); break;
+      case "close-modal": closeModal(); break;
+      case "next-level":
+        closeModal();
+        activeTab = "campaign";
+        selectedLevel = Math.min(state.campaign.unlocked, 30);
+        render();
+        break;
+      case "retry-level": {
+        const level = number(actionNode.dataset.level);
+        closeModal();
+        activeTab = "campaign";
+        selectedLevel = level;
+        render();
+        startBattle(level);
+        break;
+      }
+      default: break;
+    }
+  }
+
+  async function initialize() {
+    let local = readLocalSave();
+    state = local;
+    const cloud = await readVKSave();
+    if (cloud && cloud.updatedAt > local.updatedAt) state = cloud;
+    state = normalizeSave(state);
+    syncEnergy();
+    syncProduction();
+    saveGame(true);
+    document.addEventListener("click", onClick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") saveGame(true);
+      else {
+        syncEnergy();
+        syncProduction();
+        render();
+      }
+    });
+    window.addEventListener("pagehide", () => saveGame(true));
+    await initializeBridge();
+    render();
+    setInterval(() => {
+      const before = state.energy.value;
+      syncEnergy();
+      syncProduction();
+      if (before !== state.energy.value) {
+        saveGame();
+        if (!battle) render();
+      }
+    }, 30000);
+    if (state.firstLaunch) {
+      state.firstLaunch = false;
+      saveGame(true);
+      showModal("Добро пожаловать в убежище", "Город пал, но люди ещё держатся. Проходите рейды в головоломке, добывайте материалы и восстанавливайте инфраструктуру. Начните с карты рейдов или улучшите штаб.", "⌂",
+        [["7×7", "поле боя"], ["30", "рейдов"], ["3", "героя"]],
+        [{ text: "Вперёд", action: "close-modal", primary: true }]);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  } else {
+    initialize();
+  }
+})();
