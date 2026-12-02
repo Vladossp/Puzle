@@ -64,7 +64,7 @@
       daily: createDailyState(),
       arcade: { best: 0, totalWaves: 0, xp: 0 },
       achievements: { claimed: [] },
-      armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [] }, defense: { active: null, wins: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
+      armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [] }, defense: { active: null, wins: 0, lastAt: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
       collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false }, season: { claimed: [] },
       productionAt: now,
       firstLaunch: true
@@ -107,11 +107,11 @@
     out.achievements = { claimed: Array.isArray(raw.achievements && raw.achievements.claimed) ? raw.achievements.claimed.filter((id) => DATA.achievements.some((item) => item.id === id)) : [] };
     out.armory = { owned: Array.isArray(raw.armory && raw.armory.owned) ? raw.armory.owned.filter(id => DATA.equipment.some(x => x.id === id)) : [], equipped: { ...((raw.armory && raw.armory.equipped) || {}) }, crafting: raw.armory && raw.armory.crafting && DATA.equipment.some(x => x.id === raw.armory.crafting.id) ? raw.armory.crafting : null, copies: { ...((raw.armory && raw.armory.copies) || {}) }, levels: { ...((raw.armory && raw.armory.levels) || {}) } };
     DATA.equipment.forEach(x => { out.armory.copies[x.id] = Math.max(out.armory.owned.includes(x.id) ? 1 : 0, number(out.armory.copies[x.id])); out.armory.levels[x.id] = clamp(number(out.armory.levels[x.id]), 0, 5); });
-    out.residents = { owned: Array.isArray(raw.residents && raw.residents.owned) ? raw.residents.owned.filter(id => DATA.residents.some(x => x.id === id)) : ["engineer"], assigned: { ...((raw.residents && raw.residents.assigned) || {}) } };
+    out.residents = { owned: Array.isArray(raw.residents && raw.residents.owned) ? raw.residents.owned.filter(id => DATA.residents.some(x => x.id === id)) : ["engineer"], assigned: { ...((raw.residents && raw.residents.assigned) || { workshop: "engineer" }) } };
     if (!out.residents.owned.length) out.residents.owned = ["engineer"];
     Object.keys(out.residents.assigned).forEach(k => { if (!out.residents.owned.includes(out.residents.assigned[k])) delete out.residents.assigned[k]; });
     out.world = { claimed: Array.isArray(raw.world && raw.world.claimed) ? raw.world.claimed.filter(id => DATA.regions.some(x => x.id === id)) : [] };
-    out.defense = { active: raw.defense && raw.defense.active && number(raw.defense.active.endsAt) ? raw.defense.active : null, wins: number(raw.defense && raw.defense.wins) };
+    out.defense = { active: raw.defense && raw.defense.active && number(raw.defense.active.endsAt) ? raw.defense.active : null, wins: number(raw.defense && raw.defense.wins), lastAt: number(raw.defense && raw.defense.lastAt) };
     out.radio = { lastAt: number(raw.radio && raw.radio.lastAt), active: raw.radio && raw.radio.active && DATA.radioSignals.some(x => x.id === raw.radio.active.id) ? raw.radio.active : null, history: Array.isArray(raw.radio && raw.radio.history) ? raw.radio.history.slice(-10) : [] };
     out.heroSkills = { rhea: clamp(number(raw.heroSkills && raw.heroSkills.rhea),0,3), mika: clamp(number(raw.heroSkills && raw.heroSkills.mika),0,3), sana: clamp(number(raw.heroSkills && raw.heroSkills.sana),0,3) };
     out.prestige = { level: number(raw.prestige && raw.prestige.level) };
@@ -917,14 +917,14 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.heroSkills.mika || 0) * 0.04) * (1 + (state.prestige.level || 0) * 0.02);
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" ? (state.heroSkills.mika || 0) * 0.04 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
       const baseDamage = cleared * 3;
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
-      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + (state.heroSkills.rhea || 0) * 0.03) * (1 + (state.prestige.level || 0) * 0.02);
+      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + (state.activeHero === "rhea" ? (state.heroSkills.rhea || 0) * 0.03 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
       const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
@@ -1409,9 +1409,10 @@
     html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: ' + state.collection.blueprints + '</div>' + (job ? '<p class="subtle">Изготовление: ' + item.name + ' · ' + remainingLabel(job.endsAt) + '</p><button class="btn btn-primary btn-block" data-action="collect-craft" ' + (ready ? '' : 'disabled') + '>Забрать снаряжение</button>' : '<p class="subtle">Можно изготовить первый экземпляр или создать дубликат для разборки. Производство идёт по таймеру.</p>') + '</section><section class="equipment-grid">';
     html += DATA.equipment.map(x => {
       const own = state.armory.owned.includes(x.id), copies = number(state.armory.copies[x.id]), level = number(state.armory.levels[x.id]), eq = state.armory.equipped[x.slot] === x.id;
+      const rarity = level >= 4 ? "Легендарное" : level >= 3 ? "Эпическое" : level >= 1 ? "Редкое" : x.rarity;
       const canCraft = !job && canAfford(x.cost) && state.collection.blueprints >= x.blueprintCost;
       const label = job ? 'Мастерская занята' : !canAfford(x.cost) ? 'Не хватает ресурсов' : state.collection.blueprints < x.blueprintCost ? 'Не хватает чертежей' : own ? 'Создать дубликат' : 'Начать производство';
-      return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + x.rarity + ' · ур. ' + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
+      return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + rarity + ' · ур.  + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
         (own ? '<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="' + x.id + '" ' + (level >= 5 || !canAfford({ scrap: 70 + level * 55, alloy: 18 + level * 14 }) ? 'disabled' : '') + '>Улучшить · ур. ' + (level + 1) + '</button>' + (copies > 1 && !eq ? '<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="' + x.id + '">Разобрать дубликат</button>' : '') : '') + '</article>';
     }).join('');
     return html + '</section></main>';
@@ -1490,6 +1491,8 @@
   }
   function startDefense() {
     if (state.defense.active) return showToast("Оборона уже проводится.");
+    const defenseCooldown = 24 * 60 * 60 * 1000;
+    if (state.defense.lastAt && Date.now() - state.defense.lastAt < defenseCooldown) return showToast("Следующая тревога будет доступна через " + remainingLabel(state.defense.lastAt + defenseCooldown) + ".");
     if (state.resources.food < 25) return showToast("Для подготовки нужно 25 провизии.");
     state.resources.food -= 25;
     const guard = state.activeHero;
@@ -1497,6 +1500,7 @@
     const success = Math.random() * 100 < chance;
     const now = Date.now();
     state.defense.active = { startedAt: now, endsAt: now + 2 * 60 * 60 * 1000, guard, success };
+    state.defense.lastAt = now;
     saveGame(true); render(); showToast("Отряд занял позиции. Результат будет через 2 часа.");
   }
   function claimDefense() {
@@ -1791,7 +1795,7 @@
       const before = state.energy.value;
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting))) {
+      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active))) {
         saveGame();
         if (!battle) render();
       }
