@@ -137,7 +137,12 @@
     const bridge = window.vkBridge;
     if (!bridge || typeof bridge.send !== "function" || !bridgeInitialized) return null;
     try {
-      const response = await bridge.send("VKWebAppStorageGet", { keys: [SAVE_KEY] });
+      const response = await withTimeout(
+        bridge.send("VKWebAppStorageGet", { keys: [SAVE_KEY] }),
+        1500,
+        null
+      );
+      if (!response) return null;
       const entry = Array.isArray(response.keys) ? response.keys.find((item) => item.key === SAVE_KEY) : null;
       if (!entry || !entry.value) return null;
       return normalizeSave(JSON.parse(entry.value));
@@ -172,11 +177,27 @@
     }, immediate ? 0 : 800);
   }
 
+  function withTimeout(promise, milliseconds, fallbackValue) {
+    let timeoutId;
+    const timeout = new Promise((resolve) => {
+      timeoutId = setTimeout(() => resolve(fallbackValue), milliseconds);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+  }
+
   async function initializeBridge() {
     const bridge = window.vkBridge;
     if (!bridge || typeof bridge.send !== "function") return;
     try {
-      await bridge.send("VKWebAppInit", {});
+      const result = await withTimeout(
+        bridge.send("VKWebAppInit", {}),
+        1500,
+        null
+      );
+      if (!result) {
+        console.info("VK Bridge did not respond; starting in standalone mode.");
+        return;
+      }
       bridgeInitialized = true;
       showBanner();
     } catch (error) {
