@@ -285,10 +285,11 @@
         </div>
       </header>
       <section class="resources" aria-label="Ресурсы">
-        <div class="resource energy"><div class="resource-top"><i class="resource-icon">ϟ</i> Энергия</div><div class="resource-value">${fmt(state.energy.value)} / ${fmt(cap)}</div></div>
-        <div class="resource scrap"><div class="resource-top"><i class="resource-icon">⚙</i> Детали</div><div class="resource-value">${fmt(state.resources.scrap)}</div></div>
-        <div class="resource food"><div class="resource-top"><i class="resource-icon">✚</i> Провизия</div><div class="resource-value">${fmt(state.resources.food)}</div></div>
+        <div class="resource energy"><div class="resource-top"><i class="resource-icon">ϟ</i> Энерг.</div><div class="resource-value">${fmt(state.energy.value)} / ${fmt(cap)}</div></div>
+        <div class="resource scrap"><div class="resource-top"><i class="resource-icon">⚙</i> Дет.</div><div class="resource-value">${fmt(state.resources.scrap)}</div></div>
+        <div class="resource food"><div class="resource-top"><i class="resource-icon">✚</i> Пров.</div><div class="resource-value">${fmt(state.resources.food)}</div></div>
         <div class="resource alloy"><div class="resource-top"><i class="resource-icon">⬡</i> Сплав</div><div class="resource-value">${fmt(state.resources.alloy)}</div></div>
+        <div class="resource coins"><div class="resource-top"><i class="resource-icon">◆</i> Жет.</div><div class="resource-value">${fmt(state.resources.coins)}</div></div>
       </section>`;
   }
 
@@ -373,7 +374,7 @@
           <p>Каждый рейд открывает следующий участок города. Собирайте боеприпасы, добывайте материалы и возвращайтесь с припасами.</p>
         </section>
         <div class="level-track" aria-label="Уровни кампании">
-          ${Array.from({ length: 12 }, (_, index) => {
+          ${Array.from({ length: 30 }, (_, index) => {
             const n = index + 1;
             const isUnlocked = n <= unlocked;
             return `<button class="level-node ${isUnlocked ? "unlocked" : ""} ${selectedLevel === n ? "current" : ""}" data-action="select-level" data-level="${n}" ${isUnlocked ? "" : "disabled"}><span>${isUnlocked ? n : "•"}</span><small>${n % 5 === 0 ? "БОСС" : "РЕЙД"}</small></button>`;
@@ -461,7 +462,7 @@
 
   function enemyHP(level) {
     const boss = level % 5 === 0;
-    return Math.floor((118 + (level - 1) * 24) * (boss ? 1.65 : 1));
+    return Math.floor((95 + (level - 1) * 12) * (boss ? 1.45 : 1));
   }
 
   function createTile() {
