@@ -60,7 +60,7 @@ assert.ok(app.includes("result.result !== true"), "reward must be gated by succe
 assert.ok(app.includes('reward === "energy"'), "energy tile reward must update the energy meter");
 assert.ok(app.includes("installSwipeControls()"), "swipe controls must be installed");
 assert.ok(app.includes("function startArcade()"), "endless arcade mode must exist");
-assert.ok(app.includes("state.daily.raidsPlayed >= MAX_DAILY_RAIDS"), "campaign daily cap must be enforced");
+assert.ok(app.includes("state.raidPasses < 1"), "persistent raid passes must allow ad-funded entries");
 assert.ok(app.includes("state.daily.arcadeRuns >= MAX_ARCADE_RUNS"), "arcade daily cap must be enforced");
 assert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
 assert.ok(app.includes("function createSpecialGrid()"), "each battle needs a special tile grid");
