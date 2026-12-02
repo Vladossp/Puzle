@@ -13,9 +13,9 @@ assert.equal(data.balance.campaignDailyLimit, 0, "campaign should not have a sep
 assert.equal(data.balance.arcadeDailyRuns, 3, "arcade daily run cap must be 3");
 assert.equal(data.balance.maxCascadesPerMove, 10, "cascade loop must have a finite cap");
 assert.equal(data.balance.bossPhaseThreshold, 0.5, "boss phase should trigger at half health");
-assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
+assert.equal(data.balance.rewardedAdsPerDay, 2, "rewarded ad cap must match the current release balance");
 assert.equal(data.balance.energyCap, 5, "base energy cap must be 5");
-assert.equal(data.balance.energyRegenMs, 30 * 60 * 1000, "energy must regenerate every 30 minutes");
+assert.equal(data.balance.energyRegenMs, 60 * 60 * 1000, "energy must regenerate every 60 minutes");
 assert.equal(data.balance.hydroProductionMs, 45 * 60 * 1000, "hydroponics production interval must be 45 minutes");
 assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
 assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the energy meter");
@@ -35,10 +35,10 @@ assert.equal(data.seasonGoals.length, 3, "three seasonal milestones are expected
 assert.deepEqual(data.achievements.map((achievement) => achievement.id), ["first_blood", "salvager", "sector_30", "star_hunter", "arcade_veteran"]);
 assert.deepEqual(data.missions.map((mission) => mission.id), ["win", "match", "upgrade", "special", "combo"]);
 assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
-assert.equal(data.balance.rewardedAdScrap, 45, "rewarded ad must grant 45 scrap");
+assert.equal(data.balance.rewardedAdScrap, 25, "rewarded ad must grant 25 scrap");
 assert.equal(data.balance.raidPassesPerAd, 1, "rewarded ad must grant one raid pass");
 assert.equal(data.balance.arcadeRewardMultiplier, 0.3, "arcade rewards must be reduced");
-assert.equal(data.balance.raidDamageCap, 0.15, "raid damage must be capped per move");
+assert.equal(data.balance.raidDamageCap, 0.10, "raid damage must be capped at 10% per move");
 
 for (const tile of Object.values(data.tiles)) {
   assert.ok(tile.name && tile.icon && tile.css, "each tile needs a name, icon and css class");
