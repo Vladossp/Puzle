@@ -566,8 +566,8 @@
 
   function enemyHP(level, arcade = false) {
     const boss = level % 5 === 0;
-    const base = arcade ? 900 + (level - 1) * 260 : 2200 + (level - 1) * 420;
-    return Math.floor(base * (boss ? 1.8 : 1));
+    const base = arcade ? 1200 + (level - 1) * 340 : 3200 + (level - 1) * 560;
+    return Math.floor(base * (boss ? 2.0 : 1));
   }
 
   function specialLabel(type) {
@@ -727,7 +727,7 @@
       return;
     }
     if (state.energy.value < 1 && state.raidPasses < 1) {
-      showToast("Нет энергии и проходок. Энергия восстановится за 30 минут или посмотрите видео.");
+      showToast("Нет энергии и проходок. Энергия восстанавливается по 1 единице в час или посмотрите видео.");
       return;
     }
     state.daily.raidsPlayed += 1;
