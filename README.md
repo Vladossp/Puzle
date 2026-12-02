@@ -152,4 +152,4 @@ The current single-player build includes recruitable shelter residents assigned 
 
 The weekly operation is currently tracked locally per save. It is not a true shared community-wide event: that requires a backend service and a shared server-side progress counter. No personal data collection, PvP, or alliances are required by the current design.
 
-Old saves are migrated with defaults for all new systems. Prestige is optional and requires campaign completion, HQ level 8, and at least 45 campaign wins; it resets campaign/building/base-resource progress, expedition claims and region claims while retaining heroes, equipment, skills, residents, collection, unused raid passes, and the current day's ad/login limits.
+Old saves are migrated with defaults for all new systems. Prestige is optional and requires campaign completion, HQ level 8, and at least 45 campaign wins; it resets campaign/building/base-resource progress, expedition claims and region claims while retaining heroes, equipment, skills, residents, collection, unused raid passes, already-claimed daily rewards, the current day's ad/login limits, and the daily arcade-run count.
