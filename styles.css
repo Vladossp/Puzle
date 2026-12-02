@@ -236,7 +236,7 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .achievement-ready .mission-name{color:var(--lime)}
 .achievement-list{margin-bottom:4px}
 
-.screen{padding-bottom:135px}
+.screen{padding-bottom:225px}
 .nav{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(42px,auto)}
 .expedition-map,.equipment-grid,.collection-grid{display:grid;gap:10px}
 .expedition-node,.equipment-card,.collection-card{padding:12px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#293e36,#1b2c2a)}
@@ -254,3 +254,28 @@ button:disabled{cursor:not-allowed;opacity:.46}
 @keyframes enemyImpact{0%{transform:translateX(0) scale(1);filter:brightness(1)}25%{transform:translateX(-4px) scale(1.08);filter:brightness(1.9) saturate(1.5)}55%{transform:translateX(3px) scale(.98)}100%{transform:translateX(0) scale(1);filter:brightness(1)}}
 
 .modal{position:relative}.modal-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border:1px solid rgba(255,255,255,.13);border-radius:50%;background:rgba(255,255,255,.07);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:2}.resource-hint{margin-top:2px;color:var(--muted);font-size:8px;white-space:nowrap}
+
+
+/* Survival expansion: residents, regions, defense and command systems */
+.resident-grid,.world-route{display:grid;gap:10px}
+.resident-card,.world-region,.skill-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#293e36,#1b2c2a)}
+.resident-icon,.world-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:rgba(193,226,139,.11);color:var(--lime);font-size:21px}
+.resident-copy{min-width:0;flex:1}
+.resident-copy strong{display:block;font-size:10px;font-weight:950}
+.resident-copy span,.resident-copy small{display:block;margin-top:4px;color:var(--muted);font-size:8px;line-height:1.4}
+.world-region{display:grid;grid-template-columns:42px 1fr auto;align-items:start}
+.world-region.locked{opacity:.48}
+.world-region-top{display:contents}
+.world-region strong{font-size:11px;align-self:center}
+.world-region p,.world-region small{grid-column:2/4;margin:0;color:var(--muted);font-size:8px;line-height:1.45}
+.world-region small{color:#d9c99e}
+.world-region button{grid-column:2/4;justify-self:start}
+.world-route{position:relative}
+.world-route:before{content:"";position:absolute;left:32px;top:24px;bottom:24px;width:2px;background:linear-gradient(var(--lime),rgba(193,226,139,.08));opacity:.28}
+.defense-hero{position:relative;overflow:hidden;padding:17px;border:1px solid rgba(193,226,139,.2);border-radius:19px;background:radial-gradient(circle at 88% 12%,rgba(193,226,139,.16),transparent 30%),linear-gradient(145deg,#30483c,#1c2d2b)}
+.defense-art{float:right;font-size:42px;opacity:.8}
+.defense-hero h2{margin:8px 0;font-size:19px}
+.defense-hero p{color:var(--muted);font-size:10px;line-height:1.5}
+.skill-card{margin-top:8px}
+.nav{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(42px,auto)}
+@media(min-width:560px){.resident-grid,.world-route{grid-template-columns:repeat(2,minmax(0,1fr))}}
