@@ -54,6 +54,19 @@ window.GAME_DATA = {
     { id: "special", title: "Тактический заряд", description: "Активируйте три специальные фишки.", target: 3, rewardText: "35 сплава · 75 жетонов", reward: { alloy: 35, coins: 75 } },
     { id: "combo", title: "Цепная реакция", description: "Вызовите две цепочки каскадных совпадений.", target: 2, rewardText: "65 провизии · 90 жетонов", reward: { food: 65, coins: 90 } }
   ],
+  equipment: [
+    {id:"rifle",name:"Карабин «Страж»",slot:"Оружие",rarity:"Редкое",icon:"⌁",bonus:0.08,cost:{scrap:90,alloy:18},description:"+8% урона в рейдах"},
+    {id:"vest",name:"Бронежилет дозорного",slot:"Броня",rarity:"Обычное",icon:"▣",bonus:0.04,cost:{scrap:65,food:25},description:"Защитное снаряжение"},
+    {id:"scope",name:"Оптический прицел",slot:"Модуль",rarity:"Эпическое",icon:"◎",bonus:0.12,cost:{scrap:130,alloy:35},description:"+12% урона особых комбинаций"},
+    {id:"medkit",name:"Тактическая аптечка",slot:"Модуль",rarity:"Редкое",icon:"+",bonus:0.06,cost:{food:100,alloy:15},description:"Медицинский комплект"}
+  ],
+  expeditions: [
+    {id:"outskirts",name:"Заросшие окраины",danger:"Низкая",requirement:1,reward:{scrap:75,food:35,coins:30},description:"Осмотрите заброшенные склады."},
+    {id:"station",name:"Старая станция",danger:"Средняя",requirement:5,reward:{scrap:100,alloy:25,coins:55},description:"Обыщите вагоны и тоннели."},
+    {id:"hospital",name:"Городская клиника",danger:"Средняя",requirement:10,reward:{food:110,alloy:35,coins:70},description:"Найдите медикаменты и материалы."},
+    {id:"reactor",name:"Энергоблок",danger:"Высокая",requirement:15,reward:{scrap:150,alloy:55,coins:90},description:"Заберите энергоячейки."},
+    {id:"nest",name:"Гнездо заражённых",danger:"Критическая",requirement:25,reward:{scrap:220,food:140,alloy:85,coins:130},description:"Уничтожьте логово заражённых."}
+  ],
   achievements: [
     { id: "first_blood", title: "Первый успех", description: "Одержите первую победу в кампании.", target: 1, rewardText: "50 жетонов", reward: { coins: 50 } },
     { id: "salvager", title: "Мастер разбора", description: "Соберите 100 комбинаций за всё время.", target: 100, rewardText: "40 сплава · 80 жетонов", reward: { alloy: 40, coins: 80 } },
