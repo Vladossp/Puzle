@@ -308,3 +308,40 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .chronicle-state{font-size:7px;color:var(--muted);white-space:nowrap}
 .chronicle-milestone.done .chronicle-state{color:var(--lime)}
 @media(max-width:375px){.chronicle-stats{gap:5px}.chronicle-stats>div{padding:8px 5px}.chronicle-milestone{grid-template-columns:28px minmax(0,1fr)}.chronicle-state{grid-column:2}}
+
+/* Living world, evolving shelter and consolidated screens */
+.hero-card.stage-camp{background:radial-gradient(circle at 75% 30%,rgba(207,187,115,.12),transparent 22%),linear-gradient(180deg,rgba(19,31,29,.12),rgba(15,27,25,.68)),linear-gradient(135deg,#40594a 0%,#2d4d40 42%,#233d38 75%,#1a2e30 100%)}
+.hero-card.stage-fortified{background:radial-gradient(circle at 75% 30%,rgba(207,187,115,.17),transparent 23%),linear-gradient(180deg,rgba(19,31,29,.08),rgba(15,27,25,.68)),linear-gradient(135deg,#52634b 0%,#3b5c45 40%,#29483c 74%,#1b3030 100%)}
+.hero-card.stage-settlement{background:radial-gradient(circle at 75% 30%,rgba(220,196,130,.2),transparent 24%),linear-gradient(180deg,rgba(19,31,29,.04),rgba(15,27,25,.66)),linear-gradient(135deg,#6a6849 0%,#496247 40%,#315044 74%,#1b3030 100%)}
+.hero-card.stage-citadel{background:radial-gradient(circle at 75% 30%,rgba(230,205,136,.23),transparent 25%),linear-gradient(180deg,rgba(19,31,29,.02),rgba(15,27,25,.63)),linear-gradient(135deg,#74704f 0%,#536b4b 38%,#355746 72%,#1c3433 100%)}
+.specialization-panel,.caravan-panel,.story-panel{margin-top:12px}
+.specialization-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+.specialization-card{min-width:0;padding:10px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#293e36,#1b2c2a)}
+.specialization-icon{font-size:20px;color:var(--lime);margin-bottom:6px}
+.specialization-card strong{display:block;font-size:10px}
+.specialization-card p{min-height:48px;color:var(--muted);font-size:8px;line-height:1.45}
+.specialization-card .btn{width:100%;padding-left:4px;padding-right:4px}
+.arcade-locked{border-color:rgba(238,196,111,.18);background:linear-gradient(145deg,rgba(93,78,48,.22),rgba(30,43,38,.96))}
+.caravan-grid,.story-choices,.shelter-list{display:grid;gap:8px;margin-top:10px}
+.caravan-offer,.story-choice,.shelter-node{padding:11px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#293e36,#1b2c2a)}
+.caravan-offer>strong,.story-choice strong{font-size:10px}
+.caravan-offer p{margin:5px 0 9px;color:var(--muted);font-size:9px;line-height:1.4}
+.caravan-trade{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:8px;border-radius:10px;background:rgba(0,0,0,.14);margin-bottom:8px}
+.caravan-trade span{font-size:8px;color:var(--muted);line-height:1.5}
+.caravan-trade b{color:var(--text);font-size:9px}
+.caravan-trade i{font-style:normal;color:var(--gold);font-size:16px}
+.caravan-offer .btn,.story-choice .btn{width:100%;margin-top:8px}
+.story-panel h2{margin:5px 0}
+.story-panel>p{font-size:10px;line-height:1.5}
+.story-choice strong,.story-choice span,.story-choice small{display:block}
+.story-choice span,.story-choice small{margin-top:5px;color:var(--muted);font-size:8px;line-height:1.4}
+.shelter-node{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px}
+.shelter-node.locked{opacity:.52}
+.shelter-copy{min-width:0}
+.shelter-copy strong,.shelter-copy span,.shelter-copy p,.shelter-copy small{display:block}
+.shelter-copy strong{font-size:10px}
+.shelter-copy span,.shelter-copy p,.shelter-copy small{margin:4px 0;color:var(--muted);font-size:8px;line-height:1.45}
+.shelter-copy .btn{width:100%;margin-top:7px}
+.hero-skills-panel{margin-top:12px}
+.management-residents{margin-bottom:12px}
+@media(max-width:390px){.specialization-grid{grid-template-columns:1fr}.specialization-card p{min-height:0}}

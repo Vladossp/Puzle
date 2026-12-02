@@ -64,8 +64,9 @@
       daily: createDailyState(),
       arcade: { best: 0, totalWaves: 0, xp: 0 },
       achievements: { claimed: [] },
-      armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [] }, defense: { active: null, wins: 0, lastAt: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
+      armory: { owned: [], equipped: {}, crafting: null, copies: {}, levels: {} }, expeditions: { claimed: [], active: null }, residents: { owned: ["engineer"], assigned: { workshop: "engineer" } }, world: { claimed: [], shelters: [] }, defense: { active: null, wins: 0, lastAt: 0 }, radio: { lastAt: 0, active: null, history: [] }, heroSkills: { rhea: 0, mika: 0, sana: 0 }, prestige: { level: 0 }, globalOperation: { week: "", progress: 0, claimed: false },
       chronicle: { firstSeenAt: now, lastVisitAt: now, sessions: 0, onboardingStep: 0, onboardingCompleted: false },
+      caravan: { date: todayKey(), claimed: [] }, story: { seen: [], decisions: [] }, shelter: { specialization: "" },
       collection: { blueprints: 0, artifacts: 0 }, event: { week: "", bossDamage: 0, claimed: false }, season: { claimed: [] },
       productionAt: now,
       firstLaunch: true
@@ -111,7 +112,7 @@
     out.residents = { owned: Array.isArray(raw.residents && raw.residents.owned) ? raw.residents.owned.filter(id => DATA.residents.some(x => x.id === id)) : ["engineer"], assigned: { ...((raw.residents && raw.residents.assigned) || { workshop: "engineer" }) } };
     if (!out.residents.owned.length) out.residents.owned = ["engineer"];
     Object.keys(out.residents.assigned).forEach(k => { if (!out.residents.owned.includes(out.residents.assigned[k])) delete out.residents.assigned[k]; });
-    out.world = { claimed: Array.isArray(raw.world && raw.world.claimed) ? raw.world.claimed.filter(id => DATA.regions.some(x => x.id === id)) : [] };
+    out.world = { claimed: Array.isArray(raw.world && raw.world.claimed) ? raw.world.claimed.filter(id => DATA.regions.some(x => x.id === id)) : [], shelters: Array.isArray(raw.world && raw.world.shelters) ? raw.world.shelters.filter(id => DATA.secretShelters.some(x => x.id === id)) : [] };
     out.defense = { active: raw.defense && raw.defense.active && number(raw.defense.active.endsAt) ? raw.defense.active : null, wins: number(raw.defense && raw.defense.wins), lastAt: number(raw.defense && raw.defense.lastAt) };
     out.radio = { lastAt: number(raw.radio && raw.radio.lastAt), active: raw.radio && raw.radio.active && DATA.radioSignals.some(x => x.id === raw.radio.active.id) ? raw.radio.active : null, history: Array.isArray(raw.radio && raw.radio.history) ? raw.radio.history.slice(-10) : [] };
     out.heroSkills = { rhea: clamp(number(raw.heroSkills && raw.heroSkills.rhea),0,3), mika: clamp(number(raw.heroSkills && raw.heroSkills.mika),0,3), sana: clamp(number(raw.heroSkills && raw.heroSkills.sana),0,3) };
@@ -123,6 +124,10 @@
     out.chronicle = { firstSeenAt: number(raw.chronicle && raw.chronicle.firstSeenAt) || out.updatedAt, lastVisitAt: number(raw.chronicle && raw.chronicle.lastVisitAt), sessions: number(raw.chronicle && raw.chronicle.sessions), onboardingStep: clamp(number(raw.chronicle && raw.chronicle.onboardingStep), 0, 2), onboardingCompleted: !!(raw.chronicle && raw.chronicle.onboardingCompleted) };
     out.event = { week: String(raw.event && raw.event.week || ""), bossDamage: number(raw.event && raw.event.bossDamage), claimed: !!(raw.event && raw.event.claimed) };
     out.season = { claimed: Array.isArray(raw.season && raw.season.claimed) ? raw.season.claimed : [] };
+    out.caravan = { date: String(raw.caravan && raw.caravan.date || todayKey()), claimed: Array.isArray(raw.caravan && raw.caravan.claimed) ? raw.caravan.claimed.filter(id => DATA.caravanOffers.some(x => x.id === id)) : [] };
+    if (out.caravan.date !== todayKey()) out.caravan = { date: todayKey(), claimed: [] };
+    out.story = { seen: Array.isArray(raw.story && raw.story.seen) ? raw.story.seen.filter(id => DATA.storyEvents.some(x => x.id === id)) : [], decisions: Array.isArray(raw.story && raw.story.decisions) ? raw.story.decisions.filter(x => DATA.storyEvents.some(e => e.id === x.eventId)).slice(-20) : [] };
+    out.shelter = { specialization: DATA.shelterSpecializations.some(x => x.id === (raw.shelter && raw.shelter.specialization)) ? raw.shelter.specialization : "" };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
@@ -375,10 +380,10 @@
   function renderNav() {
     const tabs = [
       { id: "base", icon: "⌂", name: "Убежище" },
-      { id: "residents", icon: "♟", name: "Жители" }, { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" },
+      { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" }
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
-      { id: "missions", icon: "☷", name: "Задачи" }, { id: "chronicle", icon: "▤", name: "Хроника" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"armory",icon:"⚒",name:"Арсенал"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
+      { id: "missions", icon: "☷", name: "Задачи" }, { id: "chronicle", icon: "▤", name: "Хроника" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
     ];
     return `<nav class="nav" aria-label="Основное меню">${tabs.map((tab) => `
       <button class="nav-btn ${activeTab === tab.id ? "active" : ""}" data-tab="${tab.id}">
@@ -391,7 +396,7 @@
     if (state.campaign.wins < 1) return { title: "Первый выход за периметр", text: "Завершите первый рейд и принесите убежищу припасы.", progress: 0, target: 1, tab: "campaign", action: "Открыть карту рейдов" };
     if (state.buildings.hq < 2) return { title: "Укрепить штаб", text: "Улучшите штаб до второго уровня, чтобы расширить возможности убежища.", progress: state.buildings.hq, target: 2, tab: "base", action: "К инфраструктуре" };
     if (state.campaign.unlocked < 6) return { title: "Закрепиться в городе", text: "Продвиньтесь до шестого сектора и откройте следующий регион.", progress: state.campaign.unlocked, target: 6, tab: "campaign", action: "Продолжить рейды" };
-    if (residents < 2) return { title: "Увеличить команду убежища", text: "Найдите и пригласите ещё одного специалиста.", progress: residents, target: 2, tab: "residents", action: "Посмотреть жителей" };
+    if (residents < 2) return { title: "Увеличить команду убежища", text: "Найдите и пригласите ещё одного специалиста.", progress: residents, target: 2, tab: "command", action: "Открыть штаб" };
     if (!state.campaign.completed) return { title: "Путь к последнему сектору", text: "Продвигайтесь по кампании, открывайте регионы и готовьтесь к финальному боссу.", progress: state.campaign.unlocked, target: 30, tab: "campaign", action: "Открыть карту рейдов" };
     if (state.world.claimed.length < DATA.regions.length) return { title: "Исследовать все регионы", text: "Проверьте доступные области мира и заберите награды за разведку.", progress: state.world.claimed.length, target: DATA.regions.length, tab: "world", action: "Открыть карту мира" };
     return { title: "Новая история начинается", text: "Развивайте убежище, собирайте редкие находки и готовьтесь к следующему циклу.", progress: state.prestige.level, target: Math.max(1, state.prestige.level + 1), tab: "command", action: "Открыть командный центр" };
@@ -408,12 +413,24 @@
     </section>`;
   }
 
+
+  function baseStage(){const level=number(state.buildings.hq);if(level<=2)return{name:"Полевой лагерь",css:"stage-camp"};if(level<=4)return{name:"Укреплённая база",css:"stage-fortified"};if(level<=6)return{name:"Посёлок выживших",css:"stage-settlement"};return{name:"Последний оплот",css:"stage-citadel"};}
+  function renderShelterSpecialization(){
+    const chosen=state.shelter.specialization;
+    if(chosen){const item=DATA.shelterSpecializations.find(x=>x.id===chosen);return '<section class="panel panel-pad specialization-panel"><div class="eyebrow">ПРОФИЛЬ УБЕЖИЩА</div><h2>'+item.name+'</h2><p class="subtle">'+item.description+'</p><span class="level-pill">Постоянная специализация · '+item.bonus+'</span></section>';}
+    const options=DATA.shelterSpecializations.map(item=>'<article class="specialization-card"><div class="specialization-icon">'+item.icon+'</div><strong>'+item.name+'</strong><p>'+item.description+'</p><button class="btn btn-small btn-primary" data-action="choose-specialization" data-id="'+item.id+'" '+(state.buildings.hq<4?'disabled':'')+'>Выбрать</button></article>').join('');
+    return '<section class="panel panel-pad specialization-panel"><div class="eyebrow">РАЗВИТИЕ ШТАБА</div><h2>Специализация убежища</h2><p class="subtle">'+(state.buildings.hq>=4?'Выберите направление развития. Решение постоянное и меняет сильную сторону убежища.':'Откроется после улучшения штаба до 4 уровня.')+'</p><div class="specialization-grid">'+options+'</div></section>';
+  }
+  function chooseShelterSpecialization(id){const option=DATA.shelterSpecializations.find(x=>x.id===id);if(!option||state.buildings.hq<4||state.shelter.specialization)return;state.shelter.specialization=id;saveGame(true);render();showToast("Специализация убежища выбрана: "+option.name+". Изменить решение нельзя.");}
+  function renderArcadeAccess(){const unlocked=!!state.campaign.completed,full=state.daily.arcadeRuns>=MAX_ARCADE_RUNS;return '<section class="arcade-unlock '+(unlocked?'':'arcade-locked')+'"><div class="eyebrow">ДОПОЛНИТЕЛЬНЫЙ РЕЖИМ</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">'+(unlocked?'Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.':'Завершите все 30 секторов кампании, чтобы открыть бесконечную оборону.')+'</p><div class="subtle">Рекорд: '+state.arcade.best+' волн · Сегодня: '+state.daily.arcadeRuns+'/'+MAX_ARCADE_RUNS+' запусков · Бесплатно</div><div class="subtle">Ранг: '+arcadeRank(state.arcade.xp||0).name+' · '+(state.arcade.xp||0)+' опыта</div><button class="btn btn-primary btn-block" data-action="start-arcade" '+(!unlocked||full?'disabled':'')+'>'+(!unlocked?'Аркада откроется после кампании':full?'Лимит на сегодня исчерпан':'Начать бесплатно')+'</button></section>';}
+
   function renderBase() {
     const login = state.daily.loginClaimed;
+    const stage = baseStage();
     return `
       <main class="screen">
-        <section class="hero-card">
-          <div class="hero-kicker"><span class="status-dot"></span> СИГНАЛ СТАБИЛЕН · СЕКТОР 07</div>
+        <section class="hero-card ${stage.css}">
+          <div class="hero-kicker"><span class="status-dot"></span> СИГНАЛ СТАБИЛЕН · ${stage.name.toUpperCase()}</div>
           <div>
             <div class="hero-title">Здесь начинается<br>новая жизнь.</div>
             <div class="hero-desc">Убежище держится. Отряду нужны припасы, а за стенами всё ещё опасно.</div>
@@ -439,6 +456,7 @@
 
         <div class="building-head"><div><div class="eyebrow">Инфраструктура</div><h2>Развитие убежища</h2></div><div class="subtle">Уровень штаба ${state.buildings.hq}/8</div></div>
         <section class="building-grid">${DATA.buildings.map((item) => renderBuilding(item)).join("")}</section>
+        ${renderShelterSpecialization()}
 
         <section class="reward-ad-card">
           <div class="ad-icon">▶</div>
@@ -499,20 +517,23 @@
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.raidPasses+" проходка"}</button>
           </div>
           <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.raidPasses}. Энергия восстанавливается за 60 минут.</p>
-        ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков · Бесплатно</div><div class="subtle">Ранг: ${arcadeRank(state.arcade.xp||0).name} · ${state.arcade.xp||0} опыта</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= MAX_ARCADE_RUNS ? "disabled" : ""}>Начать бесплатно</button></section>` : ""}
+        ${renderArcadeAccess()}
         </section>
       </main>`;
   }
 
-  function renderHeroes() {
-    return `
-      <main class="screen">
-        <div class="section-head"><div><div class="eyebrow">Команда убежища</div><h1>Выберите бойца</h1></div><div class="subtle">${DATA.heroes.filter((h) => state.heroes[h.id].unlocked).length} / 3</div></div>
-        <p class="subtle" style="margin:0 2px 13px">У каждого героя свой стиль поддержки. Выбранный боец сопровождает вас во всех рейдах.</p>
-        <section class="hero-list">${DATA.heroes.map((item) => renderHero(item)).join("")}</section>
-        <p class="footer-note">Уровень героя повышает эффективность его пассивного бонуса. Особые навыки можно применить один раз за рейд.</p>
-      </main>`;
+
+  function renderHeroSkillsSection(){return '<section class="panel panel-pad hero-skills-panel"><div class="eyebrow">РАЗВИТИЕ БОЙЦОВ</div><h2>Навыки отряда</h2>'+DATA.heroes.map(heroItem=>{const level=number(state.heroSkills[heroItem.id]),next=DATA.heroSkillTrees[heroItem.id][Math.min(level,2)],cost={coins:90+level*110,alloy:12+level*8};return '<article class="skill-card"><div class="resident-icon">'+heroItem.icon+'</div><div class="resident-copy"><strong>'+heroItem.name+' · '+level+'/3</strong><span>'+next.description+'</span><small>Следующий уровень: '+cost.coins+' жет. · '+cost.alloy+' сплава</small></div><button class="btn btn-small btn-primary" data-action="upgrade-skill" data-id="'+heroItem.id+'" '+(level>=3||!canAfford(cost)?'disabled':'')+'>'+(level>=3?'Максимум':'Улучшить')+'</button></article>';}).join('')+'</section>';}
+  function renderArmoryContent(){
+    const job=state.armory.crafting,item=job&&DATA.equipment.find(x=>x.id===job.id),ready=job&&Date.now()>=job.endsAt;
+    let html='<section class="panel panel-pad armory-summary"><div class="eyebrow">АРСЕНАЛ · ЭКИПИРОВАНО</div><div class="equipped-list">';
+    html+=['Оружие','Броня','Модуль'].map(slot=>{const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return '<div><span>'+slot+'</span><strong>'+(x?x.name+' · ур. '+(state.armory.levels[x.id]||0):'Пусто')+'</strong></div>';}).join('');
+    html+='</div><div class="eyebrow" style="margin-top:14px">Чертежи: '+state.collection.blueprints+'</div>'+(job?'<p class="subtle">Изготовление: '+item.name+' · '+remainingLabel(job.endsAt)+'</p><button class="btn btn-primary btn-block" data-action="collect-craft" '+(ready?'':'disabled')+'>Забрать снаряжение</button>':'<p class="subtle">Создавайте экипировку, улучшайте её и разбирайте лишние экземпляры.</p>')+'</section><section class="equipment-grid">';
+    html+=DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),copies=number(state.armory.copies[x.id]),level=number(state.armory.levels[x.id]),eq=state.armory.equipped[x.slot]===x.id;const rank=({"Обычное":0,"Редкое":1,"Эпическое":2,"Легендарное":3}[x.rarity]||0)+Math.floor(level/2),rarity=["Обычное","Редкое","Эпическое","Легендарное"][Math.min(3,rank)];const canCraft=!job&&canAfford(x.cost)&&state.collection.blueprints>=x.blueprintCost,label=job?'Мастерская занята':!canAfford(x.cost)?'Не хватает ресурсов':state.collection.blueprints<x.blueprintCost?'Не хватает чертежей':own?'Создать дубликат':'Начать производство';return '<article class="equipment-card"><div class="equipment-icon">'+x.icon+'</div><span class="rarity">'+rarity+' · ур. '+level+'/5</span><strong>'+x.name+'</strong><small>'+x.slot+' · '+x.description+'</small><div class="building-cost">Экземпляров: '+copies+' · '+(own?'Бонус усилен до +'+Math.round(x.bonus*(1+level*.25)*100)+'%':costMarkup(x.cost)+' · '+x.blueprintCost+' черт.')+'</div><small>Производство: '+Math.round(x.craftMs/360000)/10+' ч</small><button class="btn btn-small '+(eq?'btn-secondary':'btn-primary')+'" data-action="'+(own?'equip-equipment':'start-craft')+'" data-id="'+x.id+'" '+(eq||(!own&&!canCraft)?'disabled':'')+'>'+(eq?'Экипировано':own?'Надеть':label)+'</button>'+(own?(canCraft?'<button class="btn btn-small btn-ghost" data-action="start-craft" data-id="'+x.id+'">Создать дубликат</button>':'')+'<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="'+x.id+'" '+(level>=5||!canAfford({scrap:70+level*55,alloy:18+level*14})?'disabled':'')+'>Улучшить · ур. '+(level+1)+'</button>'+(copies>1&&!eq?'<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="'+x.id+'">Разобрать дубликат</button>':''):'')+'</article>';}).join('');
+    return html+'</section>';
   }
+  function renderHeroes(){return '<main class="screen"><div class="section-head"><div><div class="eyebrow">КОМАНДИР И БОЙЦЫ</div><h1>Отряд</h1></div><div class="subtle">'+DATA.heroes.filter(h=>state.heroes[h.id].unlocked).length+' / 3</div></div><p class="subtle" style="margin:0 2px 13px">Выбирайте бойца для рейдов, развивайте навыки и собирайте экипировку в одном месте.</p><section class="hero-list">'+DATA.heroes.map(item=>renderHero(item)).join('')+'</section><p class="footer-note">Уровень героя повышает эффективность пассивного бонуса. Особый навык можно применить один раз за рейд.</p>'+renderHeroSkillsSection()+renderArmoryContent()+'</main>';}
+
 
   function renderHero(item) {
     const owned = state.heroes[item.id];
@@ -979,7 +1000,7 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" && state.heroSkills.mika >= 1 ? 0.04 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" && state.heroSkills.mika >= 1 ? 0.04 : 0)) * (1 + (state.prestige.level || 0) * 0.02) * (state.shelter.specialization === "quartermaster" ? 1.08 : 1);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
@@ -987,7 +1008,7 @@
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
       const skillDamage = state.activeHero === "rhea" ? ((state.heroSkills.rhea >= 1 ? 0.03 : 0) + (state.heroSkills.rhea >= 2 && battle.level % 5 === 0 ? 0.05 : 0)) : (state.activeHero === "sana" && state.heroSkills.sana >= 3 ? 0.03 : 0);
-      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + skillDamage) * (1 + (state.prestige.level || 0) * 0.02);
+      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + skillDamage) * (1 + (state.prestige.level || 0) * 0.02) * (state.shelter.specialization === "bastion" ? 1.05 : 1);
       const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
@@ -1474,7 +1495,8 @@
   function claimExpedition(id) {
     const item = DATA.expeditions.find(x => x.id === id), active = state.expeditions.active;
     if (!item || !active || active.id !== id || Date.now() < active.endsAt || state.expeditions.claimed.includes(id)) return;
-    Object.entries(item.reward).forEach(([key,value]) => { state.resources[key] += Math.floor(value * (state.activeHero === "mika" && state.heroSkills.mika >= 3 ? 1.1 : 1)); });
+    const expeditionBonus = (state.activeHero === "mika" && state.heroSkills.mika >= 3 ? 1.1 : 1) * (state.shelter.specialization === "rangers" ? 1.1 : 1);
+    Object.entries(item.reward).forEach(([key,value]) => { state.resources[key] += Math.floor(value * expeditionBonus); });
     state.collection.blueprints += number(item.blueprints); state.collection.artifacts += number(item.artifacts);
     state.expeditions.claimed.push(id); state.expeditions.active = null;
     saveGame(true); render(); showToast('Экспедиция завершена: добыча доставлена.');
@@ -1495,22 +1517,9 @@
     return html + '</section></main>';
   }
 
-  function renderArmory() {
-    const job = state.armory.crafting, item = job && DATA.equipment.find(x => x.id === job.id), ready = job && Date.now() >= job.endsAt;
-    let html = '<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">';
-    html += ['Оружие','Броня','Модуль'].map(slot => { const x = DATA.equipment.find(i => i.id === state.armory.equipped[slot]); return '<div><span>' + slot + '</span><strong>' + (x ? x.name + ' · ур. ' + (state.armory.levels[x.id] || 0) : 'Пусто') + '</strong></div>'; }).join('');
-    html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: ' + state.collection.blueprints + '</div>' + (job ? '<p class="subtle">Изготовление: ' + item.name + ' · ' + remainingLabel(job.endsAt) + '</p><button class="btn btn-primary btn-block" data-action="collect-craft" ' + (ready ? '' : 'disabled') + '>Забрать снаряжение</button>' : '<p class="subtle">Можно изготовить первый экземпляр или создать дубликат для разборки. Производство идёт по таймеру.</p>') + '</section><section class="equipment-grid">';
-    html += DATA.equipment.map(x => {
-      const own = state.armory.owned.includes(x.id), copies = number(state.armory.copies[x.id]), level = number(state.armory.levels[x.id]), eq = state.armory.equipped[x.slot] === x.id;
-      const rarityRank = ({ "Обычное": 0, "Редкое": 1, "Эпическое": 2, "Легендарное": 3 }[x.rarity] || 0) + Math.floor(level / 2);
-      const rarity = ["Обычное", "Редкое", "Эпическое", "Легендарное"][Math.min(3, rarityRank)];
-      const canCraft = !job && canAfford(x.cost) && state.collection.blueprints >= x.blueprintCost;
-      const label = job ? 'Мастерская занята' : !canAfford(x.cost) ? 'Не хватает ресурсов' : state.collection.blueprints < x.blueprintCost ? 'Не хватает чертежей' : own ? 'Создать дубликат' : 'Начать производство';
-      return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + rarity + ' · ур. ' + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
-        (own ? (canCraft ? '<button class="btn btn-small btn-ghost" data-action="start-craft" data-id="' + x.id + '">Создать дубликат</button>' : '') + '<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="' + x.id + '" ' + (level >= 5 || !canAfford({ scrap: 70 + level * 55, alloy: 18 + level * 14 }) ? 'disabled' : '') + '>Улучшить · ур. ' + (level + 1) + '</button>' + (copies > 1 && !eq ? '<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="' + x.id + '">Разобрать дубликат</button>' : '') : '') + '</article>';
-    }).join('');
-    return html + '</section></main>';
-  }
+  function renderArmory() { return '<main class="screen">' + renderArmoryContent() + '</main>'; }
+
+
   function startCraft(id) {
     const x=DATA.equipment.find(item=>item.id===id);
     if(!x||state.armory.crafting||state.collection.blueprints<x.blueprintCost||!spend(x.cost)) return showToast('Не хватает ресурсов, чертежей или мастерская занята.');
@@ -1590,7 +1599,7 @@
     if (state.resources.food < 25) return showToast("Для подготовки нужно 25 провизии.");
     state.resources.food -= 25;
     const guard = state.activeHero;
-    const chance = clamp(55 + state.buildings.hq * 4 + state.heroes[guard].level * 3 + state.heroSkills.sana * 4, 55, 92);
+    const chance = clamp(55 + state.buildings.hq * 4 + state.heroes[guard].level * 3 + state.heroSkills.sana * 4 + (state.shelter.specialization === "bastion" ? 8 : 0), 55, 92);
     const success = Math.random() * 100 < chance;
     const now = Date.now();
     state.defense.active = { startedAt: now, endsAt: now + 2 * 60 * 60 * 1000, guard, success };
@@ -1661,7 +1670,7 @@
     state.energy = { value: DATA.balance.energyCap, updatedAt: Date.now() };
     const dailyDefaults = createDailyState();
     state.daily = { ...state.daily, quests: dailyDefaults.quests, raidsPlayed: 0 };
-    state.expeditions = { claimed: [], active: null }; state.world.claimed = [];
+    state.expeditions = { claimed: [], active: null }; state.world.claimed = []; state.world.shelters = [];
     state.defense.active = null; state.radio.active = null;
     state.globalOperation = { week: currentWeekKey(), progress: 0, claimed: false };
     state.collection.artifacts += 1;
@@ -1687,6 +1696,19 @@
     state.armory.copies[id] -= 1; state.resources.scrap += 45; state.resources.alloy += 12;
     saveGame(true); render(); showToast("Дубликат разобран на материалы.");
   }
+
+  function renderResidentsSection(){return renderResidents().replace('<main class="screen">','').replace('</main>','');}
+  function claimSecretShelter(id){const item=DATA.secretShelters.find(x=>x.id===id);if(!item||state.campaign.unlocked<item.sector||state.world.shelters.includes(id))return;applyRewardBundle(item.reward);state.collection.blueprints+=number(item.blueprints);state.collection.artifacts+=number(item.artifacts);state.world.shelters.push(id);saveGame(true);render();showToast('Секретное убежище обследовано. Припасы и записи доставлены.');}
+  function applyRewardBundle(bundle){Object.entries(bundle||{}).forEach(([key,value])=>{if(key==='blueprints')state.collection.blueprints+=number(value);else if(key==='artifacts')state.collection.artifacts+=number(value);else if(Object.prototype.hasOwnProperty.call(state.resources,key))state.resources[key]+=number(value);});}
+  function formatBundle(bundle){const labels={scrap:'дет.',food:'пров.',alloy:'спл.',coins:'жет.',blueprints:'черт.',artifacts:'арт.'};return Object.entries(bundle||{}).filter(([,value])=>number(value)>0).map(([key,value])=>number(value)+' '+(labels[key]||key)).join(' · ');}
+  function ensureCaravanDate(){if(!state.caravan||state.caravan.date!==todayKey())state.caravan={date:todayKey(),claimed:[]};}
+  function caravanOffersForToday(){const day=Math.floor(new Date(todayKey()+'T00:00:00').getTime()/86400000),count=DATA.caravanOffers.length;return [0,1,2].map(offset=>DATA.caravanOffers[(day+offset)%count]);}
+  function claimCaravanOffer(id){ensureCaravanDate();const offer=caravanOffersForToday().find(x=>x.id===id);if(!offer||state.caravan.claimed.includes(id))return;if(!canAfford(offer.cost))return showToast('Не хватает ресурсов для обмена.');if(!spend(offer.cost))return;applyRewardBundle(offer.reward);state.caravan.claimed.push(id);saveGame(true);render();showToast('Караван: получено '+formatBundle(offer.reward)+'.');}
+  function renderCaravan(){ensureCaravanDate();return '<section class="panel panel-pad caravan-panel"><div class="eyebrow">СТРАНСТВУЮЩИЙ ТОРГОВЕЦ</div><div class="section-head"><div><h2>Караван у периметра</h2><p class="subtle">Ассортимент меняется каждый местный день. Каждый обмен доступен один раз.</p></div><span class="level-pill">3 ПРЕДЛОЖЕНИЯ</span></div><div class="caravan-grid">'+caravanOffersForToday().map(offer=>{const claimed=state.caravan.claimed.includes(offer.id),afford=canAfford(offer.cost);return '<article class="caravan-offer"><strong>'+offer.name+'</strong><p>'+offer.description+'</p><div class="caravan-trade"><span>Отдаёте<br><b>'+formatBundle(offer.cost)+'</b></span><i>→</i><span>Получаете<br><b>'+formatBundle(offer.reward)+'</b></span></div><button class="btn btn-small '+(claimed?'btn-secondary':'btn-primary')+'" data-action="claim-caravan" data-id="'+offer.id+'" '+(claimed||!afford?'disabled':'')+'>'+(claimed?'Обмен совершён':afford?'Обменять':'Не хватает ресурсов')+'</button></article>';}).join('')+'</div></section>';}
+  function availableStoryEvent(){return DATA.storyEvents.find(event=>state.campaign.unlocked>=event.sector&&!state.story.seen.includes(event.id))||null;}
+  function resolveStoryChoice(eventId,choiceId){const event=DATA.storyEvents.find(x=>x.id===eventId);if(!event||state.story.seen.includes(eventId)||state.campaign.unlocked<event.sector)return;const choice=event.choices.find(x=>x.id===choiceId);if(!choice)return;if(choice.cost&&!canAfford(choice.cost))return showToast('Не хватает ресурсов для этого решения.');if(choice.cost&&!spend(choice.cost))return;applyRewardBundle(choice.reward);state.story.seen.push(eventId);state.story.decisions.push({eventId,choiceId,at:Date.now()});state.story.decisions=state.story.decisions.slice(-20);saveGame(true);render();showToast(choice.text);}
+  function renderStoryEncounter(){const event=availableStoryEvent();if(!event)return '<section class="panel panel-pad story-panel"><div class="eyebrow">ХРОНИКИ ГОРОДА</div><h2>История продолжается</h2><p class="subtle">Пройдено сюжетных решений: '+state.story.seen.length+'/'+DATA.storyEvents.length+'. Новые эпизоды открываются по мере продвижения по секторам.</p><div class="equipped-list">'+state.story.decisions.slice(-4).reverse().map(d=>{const e=DATA.storyEvents.find(x=>x.id===d.eventId),c=e&&e.choices.find(x=>x.id===d.choiceId);return '<div><span>'+(e?e.title:'Эпизод')+'</span><strong>'+(c?c.label:'Решение принято')+'</strong></div>';}).join('')+'</div></section>';return '<section class="panel panel-pad story-panel"><div class="eyebrow">СЮЖЕТНЫЙ ЭПИЗОД · СЕКТОР '+event.sector+'</div><h2>'+event.title+'</h2><p class="subtle">'+event.text+'</p><div class="story-choices">'+event.choices.map(choice=>{const afford=!choice.cost||canAfford(choice.cost);return '<article class="story-choice"><strong>'+choice.label+'</strong><span>'+(choice.cost?'Цена: '+formatBundle(choice.cost):'Без затрат')+'</span><small>Награда: '+formatBundle(choice.reward)+'</small><button class="btn btn-small btn-primary" data-action="story-choice" data-event="'+event.id+'" data-choice="'+choice.id+'" '+(!afford?'disabled':'')+'>Выбрать</button></article>';}).join('')+'</div></section>';}
+
   function renderResidents() {
     return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Люди — главный ресурс</div><h1>Жители убежища</h1></div><div class="level-pill">' + state.residents.owned.length + '/4 В КОМАНДЕ</div></div><p class="subtle">Нанимайте выживших и назначайте их в здания. Каждый специалист усиливает свою область.</p><section class="resident-grid">' +
       DATA.residents.map(item => {
@@ -1698,15 +1720,14 @@
       Object.entries({ workshop: "Мастерская", hydro: "Гидропоника", depot: "Склад", hq: "Штаб" }).map(([key, name]) => '<div><span>' + name + '</span><strong>' + (DATA.residents.find(x => x.id === state.residents.assigned[key])?.name || 'Нет специалиста') + '</strong></div>').join('') +
       '</div></section></main>';
   }
-  function renderWorld() {
-    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Карта заражённой территории</div><h1>Мир за стенами</h1></div><div class="subtle">' + state.campaign.unlocked + '/30 секторов</div></div><section class="world-route">' +
-      DATA.regions.map(item => {
-        const open = state.campaign.unlocked >= item.sector;
-        const claimed = state.world.claimed.includes(item.id);
-        const loot = Object.entries(item.reward).map(([key, value]) => value + ' ' + ({ scrap: 'дет.', food: 'пров.', alloy: 'спл.', coins: 'жет.' })[key]).join(' · ');
-        return '<article class="world-region ' + (open ? 'open' : 'locked') + '"><div class="world-region-top"><div class="world-icon">' + item.icon + '</div><span class="level-pill">СЕКТОР ' + item.sector + '</span></div><strong>' + item.name + '</strong><p>' + item.description + '</p><small>Добыча: ' + loot + '</small><button class="btn btn-small ' + (claimed ? 'btn-secondary' : 'btn-primary') + '" data-action="claim-region" data-id="' + item.id + '" ' + (!open || claimed ? 'disabled' : '') + '>' + (claimed ? 'Обследовано' : open ? 'Исследовать' : 'Закрыто') + '</button></article>';
-      }).join('') + '</section><p class="footer-note">Новые районы открываются по мере продвижения в кампании. Каждый регион можно обследовать один раз.</p></main>';
+
+  function renderWorld(){
+    const regions=DATA.regions.map(item=>{const open=state.campaign.unlocked>=item.sector,claimed=state.world.claimed.includes(item.id);return '<article class="world-region '+(open?'open':'locked')+'"><div class="world-icon">'+item.icon+'</div><span class="level-pill">СЕКТОР '+item.sector+'</span><strong>'+item.name+'</strong><p>'+item.description+'</p><small>Добыча: '+formatBundle(item.reward)+'</small><button class="btn btn-small '+(claimed?'btn-secondary':'btn-primary')+'" data-action="claim-region" data-id="'+item.id+'" '+(!open||claimed?'disabled':'')+'>'+(claimed?'Обследовано':open?'Исследовать':'Закрыто')+'</button></article>';}).join('');
+    const shelters=DATA.secretShelters.map(item=>{const open=state.campaign.unlocked>=item.sector,claimed=state.world.shelters.includes(item.id),loot=formatBundle({...item.reward,blueprints:item.blueprints||0,artifacts:item.artifacts||0});return '<article class="shelter-node '+(open?'open':'locked')+'"><div class="world-icon">'+item.icon+'</div><div class="shelter-copy"><strong>'+item.name+'</strong><span>Сектор '+item.sector+' · секретный объект</span><p>'+item.description+'</p><small>Находки: '+loot+'</small><button class="btn btn-small '+(claimed?'btn-secondary':'btn-primary')+'" data-action="claim-shelter" data-id="'+item.id+'" '+(!open||claimed?'disabled':'')+'>'+(claimed?'Обследовано':open?'Открыть убежище':'Закрыто')+'</button></div></article>';}).join('');
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">КАРТА ЗАРАЖЁННОЙ ТЕРРИТОРИИ</div><h1>Мир за стенами</h1></div><div class="subtle">'+state.campaign.unlocked+'/30 секторов</div></div><section class="world-route">'+regions+'</section><div class="building-head"><div><div class="eyebrow">НЕОТМЕЧЕННЫЕ ТОЧКИ</div><h2>Секретные убежища</h2></div><div class="subtle">'+state.world.shelters.length+'/'+DATA.secretShelters.length+' найдено</div></div><section class="shelter-list">'+shelters+'</section><p class="footer-note">Секретные объекты открываются по мере продвижения по кампании. Каждое убежище можно обследовать один раз.</p></main>';
   }
+
+
   function renderDefense() {
     const active = state.defense.active;
     const ready = active && Date.now() >= active.endsAt;
@@ -1714,24 +1735,14 @@
     const heroName = active ? DATA.heroes.find(x => x.id === active.guard).name : '';
     return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Угроза у внешней стены</div><h1>Оборона убежища</h1></div><div class="level-pill">АТАКИ</div></div><section class="defense-hero"><div class="defense-art">🛡</div><div class="eyebrow">ПЕРИМЕТР СЕКТОРА 07</div><h2>' + (active ? 'Отряд удерживает позиции' : 'Тревога пока не объявлена') + '</h2><p>' + (active ? 'Защитники под командованием ' + heroName + ' отражают волну заражённых.' : 'Подготовьте защиту и отправьте героя на двухчасовое дежурство. За успех — ресурсы и чертёж.') + '</p><div class="mission-progress"><div class="progress-track"><span style="width:' + (active ? (ready ? 100 : Math.max(4, Math.round((Date.now() - active.startedAt) / (active.endsAt - active.startedAt) * 100))) : 0) + '%"></span></div><small>' + (active ? remainingLabel(active.endsAt) : 'Готовность') + '</small></div><button class="btn btn-primary btn-block" data-action="' + (active ? 'claim-defense' : 'start-defense') + '" ' + (active && !ready || !active && (state.resources.food < 25 || cooldown) ? 'disabled' : '') + '>' + (active ? ready ? 'Получить результат' : 'Оборона продолжается' : cooldown ? 'Следующая тревога · ' + remainingLabel(state.defense.lastAt + 24 * 60 * 60 * 1000) : 'Начать оборону · 25 провизии') + '</button></section><section class="panel panel-pad"><div class="eyebrow">История обороны</div><div class="hero-stats"><div class="hero-stat"><strong>' + state.defense.wins + '</strong><span>успешных защит</span></div><div class="hero-stat"><strong>2 ч</strong><span>длительность</span></div><div class="hero-stat"><strong>25</strong><span>провизии</span></div></div></section></main>';
   }
-  function renderCommand() {
-    ensureRadioSignal();
-    const active = state.radio.active;
-    const item = active && DATA.radioSignals.find(x => x.id === active.id);
-    const radioHtml = item
-      ? '<h2>' + item.icon + ' ' + item.title + '</h2><p class="subtle">' + item.text + '</p><div class="mission-list">' + item.choices.map(choice => {
-          const cost = choice.cost ? Object.entries(choice.cost).map(([key, value]) => value + ' ' + ({ food: 'пров.', scrap: 'дет.', alloy: 'спл.', coins: 'жет.' })[key]).join(' · ') : 'Без затрат';
-          return '<article class="mission"><div class="mission-name">' + choice.label + '</div><div class="mission-reward">' + cost + '</div><button class="btn btn-small btn-primary" data-action="radio-choice" data-id="' + choice.id + '" ' + (choice.cost && !canAfford(choice.cost) ? 'disabled' : '') + '>Выбрать</button></article>';
-        }).join('') + '</div>'
-      : '<h2>Тишина в эфире</h2><p class="subtle">Следующий сигнал появится через ' + Math.max(1, Math.ceil((6 * 60 * 60 * 1000 - (Date.now() - state.radio.lastAt)) / 60000)) + ' мин.</p>';
-    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Управление и развитие</div><h1>Командный центр</h1></div><div class="level-pill">ШТАБ</div></div><section class="panel panel-pad"><div class="eyebrow">Радиоперехват</div>' + radioHtml + '</section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Деревья навыков героев</div>' +
-      DATA.heroes.map(heroItem => {
-        const level = number(state.heroSkills[heroItem.id]);
-        const next = DATA.heroSkillTrees[heroItem.id][Math.min(level, 2)];
-        const cost = { coins: 90 + level * 110, alloy: 12 + level * 8 };
-        return '<article class="skill-card"><div class="resident-icon">' + heroItem.icon + '</div><div class="resident-copy"><strong>' + heroItem.name + ' · ' + level + '/3</strong><span>' + next.description + '</span><small>Следующий уровень: ' + cost.coins + ' жет. · ' + cost.alloy + ' сплава</small></div><button class="btn btn-small btn-primary" data-action="upgrade-skill" data-id="' + heroItem.id + '" ' + (level >= 3 || !canAfford(cost) ? 'disabled' : '') + '>' + (level >= 3 ? 'Максимум' : 'Улучшить') + '</button></article>';
-      }).join('') + '</section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Престиж</div><h2>Новый цикл развития</h2><p class="subtle">После завершения кампании, штаба 8 уровня и 45 побед можно начать заново. Сохраняются герои, навыки, экипировка и редкие находки. Каждый престиж даёт постоянные +2% к урону и добыче.</p><div class="hero-stats"><div class="hero-stat"><strong>' + state.prestige.level + '</strong><span>циклов престижа</span></div><div class="hero-stat"><strong>+' + (state.prestige.level * 2) + '%</strong><span>постоянный бонус</span></div><div class="hero-stat"><strong>' + (state.campaign.completed ? 'Готово' : 'В процессе') + '</strong><span>кампания</span></div></div><button class="btn btn-primary btn-block" data-action="prestige" ' + (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45 ? 'disabled' : '') + '>Начать новый цикл</button></section></main>';
+
+  function renderCommand(){
+    ensureRadioSignal();ensureCaravanDate();
+    const active=state.radio.active,item=active&&DATA.radioSignals.find(x=>x.id===active.id);
+    const radioHtml=item?'<h2>'+item.icon+' '+item.title+'</h2><p class="subtle">'+item.text+'</p><div class="mission-list">'+item.choices.map(choice=>{const cost=choice.cost?formatBundle(choice.cost):'Без затрат';return '<article class="mission"><div class="mission-name">'+choice.label+'</div><div class="mission-reward">'+cost+'</div><button class="btn btn-small btn-primary" data-action="radio-choice" data-id="'+choice.id+'" '+(choice.cost&&!canAfford(choice.cost)?'disabled':'')+'>Выбрать</button></article>';}).join('')+'</div>':'<h2>Тишина в эфире</h2><p class="subtle">Следующий сигнал появится через '+Math.max(1,Math.ceil((6*60*60*1000-(Date.now()-state.radio.lastAt))/60000))+' мин.</p>';
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">УПРАВЛЕНИЕ И РАЗВИТИЕ</div><h1>Штаб</h1></div><div class="level-pill">КОМАНДОВАНИЕ</div></div>'+renderResidentsSection()+'<section class="panel panel-pad"><div class="eyebrow">РАДИОПЕРЕХВАТ</div>'+radioHtml+'</section>'+renderCaravan()+renderStoryEncounter()+'<section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">ПРЕСТИЖ</div><h2>Новый цикл развития</h2><p class="subtle">После завершения кампании, штаба 8 уровня и 45 побед можно начать заново. Сохраняются герои, навыки, экипировка и редкие находки. Каждый престиж даёт постоянные +2% к урону и добыче.</p><div class="hero-stats"><div class="hero-stat"><strong>'+state.prestige.level+'</strong><span>циклов престижа</span></div><div class="hero-stat"><strong>+'+(state.prestige.level*2)+'%</strong><span>постоянный бонус</span></div><div class="hero-stat"><strong>'+(state.campaign.completed?'Готово':'В процессе')+'</strong><span>кампания</span></div></div><button class="btn btn-primary btn-block" data-action="prestige" '+(!state.campaign.completed||state.buildings.hq<8||state.campaign.wins<45?'disabled':'')+'>Начать новый цикл</button></section></main>';
   }
+
 
   function render() {
     if (!state) return;
@@ -1749,12 +1760,12 @@
     if (activeTab === "base") body = renderBase();
     else if (activeTab === "campaign") body = renderCampaign();
     else if (activeTab === "heroes") body = renderHeroes();
-    else if (activeTab === "residents") body = renderResidents();
+    else if (activeTab === "residents") body = renderCommand();
     else if (activeTab === "world") body = renderWorld();
     else if (activeTab === "defense") body = renderDefense();
     else if (activeTab === "command") body = renderCommand();
     else if (activeTab === "expeditions") body = renderExpeditions();
-    else if (activeTab === "armory") body = renderArmory();
+    else if (activeTab === "armory") body = renderHeroes();
     else if (activeTab === "events") body = renderEvents();
     else if (activeTab === "collection") body = renderCollection();
     else if (activeTab === "chronicle") body = renderChronicle();
@@ -1763,7 +1774,9 @@
   }
 
   function setTab(tab) {
-    if (!["base", "campaign", "heroes", "missions", "chronicle", "expeditions", "armory", "events", "collection", "residents", "world", "defense", "command"].includes(tab)) return;
+    if (tab === "residents") tab = "command";
+    if (tab === "armory") tab = "heroes";
+    if (!["base", "campaign", "heroes", "missions", "chronicle", "expeditions", "events", "collection", "world", "defense", "command"].includes(tab)) return;
     activeTab = tab;
     render();
   }
@@ -1844,6 +1857,10 @@
       case "resident-recruit": residentRecruit(actionNode.dataset.id); break;
       case "resident-assign": residentAssign(actionNode.dataset.id); break;
       case "claim-region": claimRegion(actionNode.dataset.id); break;
+      case "claim-shelter": claimSecretShelter(actionNode.dataset.id); break;
+      case "claim-caravan": claimCaravanOffer(actionNode.dataset.id); break;
+      case "story-choice": resolveStoryChoice(actionNode.dataset.event, actionNode.dataset.choice); break;
+      case "choose-specialization": chooseShelterSpecialization(actionNode.dataset.id); break;
       case "start-defense": startDefense(); break;
       case "claim-defense": claimDefense(); break;
       case "radio-choice": resolveRadio(actionNode.dataset.id); break;
