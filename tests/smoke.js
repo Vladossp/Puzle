@@ -18,13 +18,19 @@ assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the 
 assert.equal(data.buildings.length, 4, "four buildings are expected");
 assert.equal(data.heroes.length, 3, "three heroes are expected");
 assert.equal(data.missions.length, 3, "three daily missions are expected");
+assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
+assert.equal(data.balance.rewardedAdScrap, 45, "rewarded ad must grant 45 scrap");
+assert.equal(data.balance.rewardedAdEnergy, 2, "rewarded ad must grant two energy");
 
 for (const tile of Object.values(data.tiles)) {
   assert.ok(tile.name && tile.icon && tile.css, "each tile needs a name, icon and css class");
+  if (tile.reward && tile.reward !== "energy") {
+    assert.ok(Object.hasOwn(data.balance.startingResources, tile.reward), "tile reward must map to a resource: " + tile.reward);
+  }
 }
 
 const root = path.resolve(__dirname, "..");
-for (const file of ["index.html", "styles.css", "game-data.js", "app.js", "assets/mark.svg"]) {
+for (const file of ["index.html", "styles.css", "game-data.js", "app.js", "assets/mark.svg", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
   assert.ok(fs.existsSync(path.join(root, file)), "missing required file: " + file);
 }
 
@@ -40,6 +46,10 @@ assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist")
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
 assert.ok(app.includes('reward === "energy"'), "energy tile reward must update the energy meter");
 assert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
+assert.ok(app.includes("Math.min(24, elapsedCycles)"), "offline production must be capped at 24 cycles per catch-up");
+assert.ok(app.includes("cloud && (!local || cloud.updatedAt > local.updatedAt)"), "cloud save must load when no local save exists");
+assert.ok(app.includes('banner_location: "bottom"'), "banner must be requested at the bottom of the screen");
+assert.ok(app.includes("can_close: true"), "banner should be dismissible");
 
 for (const tile of Object.values(data.tiles)) {
   assert.ok(css.includes(".tile-" + tile.css), "missing tile style: " + tile.css);
