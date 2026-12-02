@@ -129,7 +129,7 @@
 
   async function readVKSave() {
     const bridge = window.vkBridge;
-    if (!bridge || typeof bridge.send !== "function") return null;
+    if (!bridge || typeof bridge.send !== "function" || !bridgeInitialized) return null;
     try {
       const response = await bridge.send("VKWebAppStorageGet", { keys: [SAVE_KEY] });
       const entry = Array.isArray(response.keys) ? response.keys.find((item) => item.key === SAVE_KEY) : null;
@@ -157,7 +157,7 @@
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       const bridge = window.vkBridge;
-      if (!bridge || typeof bridge.send !== "function") return;
+      if (!bridge || typeof bridge.send !== "function" || !bridgeInitialized) return;
       try {
         await bridge.send("VKWebAppStorageSet", { key: SAVE_KEY, value: JSON.stringify(state) });
       } catch (error) {
@@ -619,9 +619,10 @@
   }
 
   function heroSkill(heroId) {
-    if (heroId === "rhea") return { damage: 52 };
-    if (heroId === "mika") return { scrap: 55, alloy: 25 };
-    return { moves: 3 };
+    const level = heroLevel();
+    if (heroId === "rhea") return { damage: 52 + (level - 1) * 9 };
+    if (heroId === "mika") return { scrap: 55 + (level - 1) * 8, alloy: 25 + (level - 1) * 4 };
+    return { moves: 3 + (level - 1) };
   }
 
   function useHeroSkill() {
@@ -683,13 +684,13 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = 1 + (state.activeHero === "mika" ? 0.15 : 0);
+      const lootMultiplier = 1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const baseDamage = cleared * 3;
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08);
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
-      const heroMultiplier = state.activeHero === "rhea" ? 1.12 : 1;
+      const heroMultiplier = state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1;
       const comboDamage = longLineCount * 12;
       const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + comboDamage) * hqMultiplier * heroMultiplier));
       battle.hp = Math.max(0, battle.hp - damage);
@@ -994,6 +995,7 @@
 
   async function initialize() {
     let local = readLocalSave();
+    await initializeBridge();
     state = local;
     const cloud = await readVKSave();
     if (cloud && cloud.updatedAt > local.updatedAt) state = cloud;
@@ -1011,7 +1013,6 @@
       }
     });
     window.addEventListener("pagehide", () => saveGame(true));
-    await initializeBridge();
     render();
     setInterval(() => {
       const before = state.energy.value;
