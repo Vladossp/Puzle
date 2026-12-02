@@ -1568,7 +1568,7 @@
     state.buildings = { hq: 1, workshop: 1, hydro: 1, depot: 1 };
     state.energy = { value: DATA.balance.energyCap, updatedAt: Date.now() };
     const dailyDefaults = createDailyState();
-    state.daily = { ...state.daily, quests: dailyDefaults.quests, claimed: [], raidsPlayed: 0, arcadeRuns: 0 };
+    state.daily = { ...state.daily, quests: dailyDefaults.quests, raidsPlayed: 0, arcadeRuns: 0 };
     state.expeditions = { claimed: [], active: null }; state.world.claimed = [];
     state.defense.active = null; state.radio.active = null;
     state.globalOperation = { week: currentWeekKey(), progress: 0, claimed: false };
