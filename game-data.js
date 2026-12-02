@@ -79,6 +79,32 @@ window.GAME_DATA = {
     {id:"reactor",name:"Энергоблок",danger:"Высокая",requirement:15,durationMs:21600000,blueprints:3,reward:{scrap:150,alloy:55,coins:90},description:"Заберите энергоячейки."},
     {id:"nest",name:"Гнездо заражённых",danger:"Критическая",requirement:25,durationMs:28800000,blueprints:4,artifacts:2,reward:{scrap:220,food:140,alloy:85,coins:130},description:"Уничтожьте логово заражённых."}
   ],
+  residents: [
+    {id:"engineer",name:"Илья",role:"Инженер",icon:"⚒",cost:0,building:"workshop",effect:"+5% урона от мастерской"},
+    {id:"farmer",name:"Вера",role:"Агроном",icon:"♧",cost:260,building:"hydro",effect:"+10% провизии от гидропоники"},
+    {id:"quartermaster",name:"Борис",role:"Снабженец",icon:"▣",cost:340,building:"depot",effect:"+6% добычи ресурсов"},
+    {id:"scout",name:"Лика",role:"Разведчица",icon:"⌖",cost:420,building:"hq",effect:"+5% жетонов за рейды"}
+  ],
+  regions: [
+    {id:"outskirts",name:"Заросшие окраины",sector:1,icon:"♧",description:"Первые склады и тихие улицы.",reward:{scrap:90,food:55,coins:40}},
+    {id:"station",name:"Старая станция",sector:6,icon:"▤",description:"Тоннели, вагоны и банды мародёров.",reward:{scrap:120,alloy:35,coins:65}},
+    {id:"clinic",name:"Медицинский квартал",sector:11,icon:"✚",description:"Редкие медикаменты и лабораторные материалы.",reward:{food:150,alloy:45,coins:80}},
+    {id:"industrial",name:"Промышленная зона",sector:16,icon:"⚒",description:"Тяжёлые цеха и опасные механизмы.",reward:{scrap:190,alloy:65,coins:100}},
+    {id:"reactor",name:"Энергетический узел",sector:21,icon:"ϟ",description:"Нестабильные реакторы и заражённые охранники.",reward:{alloy:90,food:120,coins:130}},
+    {id:"nest",name:"Эпицентр заражения",sector:26,icon:"☣",description:"Последний путь к источнику катастрофы.",reward:{scrap:260,alloy:120,coins:180}}
+  ],
+  radioSignals: [
+    {id:"survivors",title:"Сигнал выживших",icon:"⌁",text:"Из разрушенного дома просят о помощи.",choices:[{id:"help",label:"Отправить припасы",cost:{food:25},reward:{coins:95,alloy:12},text:"Выжившие поделились координатами тайника."},{id:"ignore",label:"Не рисковать",reward:{scrap:20},text:"Вы сохранили припасы, но сигнал затих."}]},
+    {id:"convoy",title:"Брошенный конвой",icon:"▣",text:"На трассе обнаружен грузовик с запертым контейнером.",choices:[{id:"force",label:"Вскрыть контейнер",cost:{scrap:20},reward:{alloy:35,coins:45},text:"Внутри оказались полезные детали."},{id:"careful",label:"Осмотреть обочину",reward:{food:35},text:"Вы нашли нетронутый ящик с провизией."}]},
+    {id:"merchant",title:"Странствующий торговец",icon:"◆",text:"Торговец предлагает обменять детали на редкий сплав.",choices:[{id:"trade",label:"Обменять 45 деталей",cost:{scrap:45},reward:{alloy:45},text:"Сделка прошла успешно."},{id:"decline",label:"Отказаться",reward:{coins:25},text:"Торговец оставил небольшую плату за информацию."}]},
+    {id:"ambush",title:"Подозрительная тишина",icon:"⚠",text:"Разведчики заметили движение возле старого склада.",choices:[{id:"scout",label:"Проверить место",cost:{food:15},reward:{scrap:75,coins:35},text:"Засада оказалась ловушкой мародёров — добыча ваша."},{id:"retreat",label:"Отступить",reward:{food:15},text:"Осторожность сохранила отряд."}]}
+  ],
+  globalOperation: {id:"signal-restoration",title:"Восстановление дальней связи",target:2500,reward:{coins:250,alloy:100,artifacts:2}},
+  heroSkillTrees: {
+    rhea:[{name:"Меткий выстрел",description:"+3% урона за уровень"},{name:"Тактический прицел",description:"+5% урона боссам"},{name:"Последний патрон",description:"+1 ход в рейде"}],
+    mika:[{name:"Быстрый разбор",description:"+4% добычи ресурсов"},{name:"Ценные находки",description:"+5% жетонов"},{name:"Запасливость",description:"+10% наград экспедиций"}],
+    sana:[{name:"Первая помощь",description:"+1 дополнительный ход"},{name:"Полевой набор",description:"+5% провизии"},{name:"Боевой стимулятор",description:"+3% урона отряду"}]
+  },
   achievements: [
     { id: "first_blood", title: "Первый успех", description: "Одержите первую победу в кампании.", target: 1, rewardText: "50 жетонов", reward: { coins: 50 } },
     { id: "salvager", title: "Мастер разбора", description: "Соберите 100 комбинаций за всё время.", target: 100, rewardText: "40 сплава · 80 жетонов", reward: { alloy: 40, coins: 80 } },
