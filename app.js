@@ -110,20 +110,26 @@
     const now = Date.now();
     const hydroLevel = number(state.buildings.hydro);
     const interval = DATA.balance.hydroProductionMs;
-    const cycles = Math.min(24, Math.floor(Math.max(0, now - state.productionAt) / interval));
+    const elapsed = Math.max(0, now - state.productionAt);
+    const elapsedCycles = Math.floor(elapsed / interval);
+    const cycles = Math.min(24, elapsedCycles);
     if (cycles > 0) {
       state.resources.food += cycles * DATA.balance.hydroProductionFood * hydroLevel;
-      state.productionAt += cycles * interval;
+      state.productionAt = elapsedCycles > 24
+        ? now - (elapsed % interval)
+        : state.productionAt + cycles * interval;
+      return true;
     }
+    return false;
   }
 
   function readLocalSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      return raw ? normalizeSave(JSON.parse(raw)) : createDefaultSave();
+      return raw ? normalizeSave(JSON.parse(raw)) : null;
     } catch (error) {
       console.warn("Local save could not be read", error);
-      return createDefaultSave();
+      return null;
     }
   }
 
@@ -945,7 +951,8 @@
   function render() {
     if (!state) return;
     syncEnergy();
-    syncProduction();
+    const produced = syncProduction();
+    if (produced) saveGame();
     const app = $("#app");
     if (battle) {
       app.innerHTML = renderHeader() + renderBattle();
@@ -1013,11 +1020,12 @@
   }
 
   async function initialize() {
-    let local = readLocalSave();
+    const local = readLocalSave();
     await initializeBridge();
-    state = local;
     const cloud = await readVKSave();
-    if (cloud && cloud.updatedAt > local.updatedAt) state = cloud;
+    state = cloud && (!local || cloud.updatedAt > local.updatedAt)
+      ? cloud
+      : (local || createDefaultSave());
     state = normalizeSave(state);
     syncEnergy();
     syncProduction();
@@ -1036,8 +1044,8 @@
     setInterval(() => {
       const before = state.energy.value;
       syncEnergy();
-      syncProduction();
-      if (before !== state.energy.value) {
+      const produced = syncProduction();
+      if (before !== state.energy.value || produced) {
         saveGame();
         if (!battle) render();
       }
