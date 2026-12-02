@@ -1807,7 +1807,7 @@
       const before = state.energy.value;
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active || (activeTab === "command" && !state.radio.active && Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000)))) {
+      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active || (activeTab === "defense" && state.defense.lastAt) || (activeTab === "command" && !state.radio.active && Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000)))) {
         saveGame();
         if (!battle) render();
       }
