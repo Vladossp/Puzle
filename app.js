@@ -460,7 +460,7 @@
           <div class="action-row">
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.raidPasses+" проходка"}</button>
           </div>
-          <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.daily.raidPasses}. Энергия восстанавливается за 30 минут.</p>
+          <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.raidPasses}. Энергия восстанавливается за 30 минут.</p>
         ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков · Бесплатно</div><div class="subtle">Ранг: ${arcadeRank(state.arcade.xp||0).name} · ${state.arcade.xp||0} опыта</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= MAX_ARCADE_RUNS ? "disabled" : ""}>Начать бесплатно</button></section>` : ""}
         </section>
       </main>`;
@@ -714,7 +714,7 @@
       showToast("Сначала завершите предыдущий рейд.");
       return;
     }
-    if (state.energy.value < 1 && state.daily.raidPasses < 1) {
+    if (state.energy.value < 1 && state.raidPasses < 1) {
       showToast("Нет энергии и проходок. Энергия восстановится за 30 минут или посмотрите видео.");
       return;
     }
