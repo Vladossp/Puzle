@@ -152,6 +152,7 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .tile-scrap{background:linear-gradient(145deg,#84938b,#52665e)}
 .tile-food{background:linear-gradient(145deg,#9eae6b,#536942)}
 .tile-alloy{background:linear-gradient(145deg,#6f9c99,#3f6869)}
+.tile-energy{background:linear-gradient(145deg,#c1a15e,#78613c)}
 .tile.selected{transform:scale(.91);border:2px solid #e4f4b2;box-shadow:0 0 0 3px rgba(193,226,139,.18),0 0 18px rgba(193,226,139,.2);z-index:2}
 .tile:active{transform:scale(.93)}
 @keyframes tileAppear{from{opacity:0;transform:translateY(-6px) scale(.86)}to{opacity:1;transform:translateY(0) scale(1)}}
