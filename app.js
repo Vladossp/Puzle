@@ -828,7 +828,6 @@
   async function resolveMatches(forcedSpecials = []) {
     let cascades = 0;
     let totalCleared = 0;
-    let specialTriggers = 0;
     while (cascades < MAX_CASCADES && battle && battle.hp > 0) {
       const scanned = scanMatches(battle.board);
       const clearSet = new Set(scanned.matches);
@@ -907,7 +906,6 @@
       battle.hp = Math.max(0, battle.hp - damage);
       battle.lastDamage = damage;
       battle.comboCount += 1;
-      specialTriggers += triggered.size;
       if (triggered.size) updateQuest("special", triggered.size);
       state.campaign.totalMatches += 1;
       updateQuest("match", 1);
@@ -1230,7 +1228,7 @@
   }
 
   function captureBoardCells(board) {
-    return Array.from(board.querySelectorAll(".tile")).map((node) => ({
+    return Array.from(board.querySelectorAll(".tile")).filter((node) => !node.classList.contains("tile-clearing")).map((node) => ({
       node,
       col: number(node.dataset.col),
       type: node.dataset.type,
