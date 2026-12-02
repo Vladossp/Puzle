@@ -73,6 +73,7 @@ assert.ok(app.includes("function claimAchievement(id)"), "achievements must have
 assert.ok(app.includes("state.achievements.claimed"), "achievement claims must be stored in saves");
 assert.ok(app.includes("let suppressedSwipeClick = null"), "swipe click guard must be initialized");
 assert.ok(app.includes("number(clickedCell.dataset.col) === suppressedSwipeClick.col"), "swipe guard must suppress only the click on the original cell");
+assert.ok(app.includes("Date.now() <= suppressedSwipeClick.expiresAt"), "swipe guard must expire quickly when a browser emits no synthetic click");
 assert.ok(app.includes("Math.min(24, elapsedCycles)"), "offline production must be capped at 24 cycles per catch-up");
 assert.ok(app.includes("cloud && (!local || cloud.updatedAt > local.updatedAt)"), "cloud save must load when no local save exists");
 assert.ok(app.includes('banner_location: "bottom"'), "banner must be requested at the bottom of the screen");
