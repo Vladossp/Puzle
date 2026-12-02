@@ -428,7 +428,8 @@
           ${Array.from({ length: 30 }, (_, index) => {
             const n = index + 1;
             const isUnlocked = n <= unlocked;
-            return `<button class="level-node ${isUnlocked ? "unlocked" : ""} ${selectedLevel === n ? "current" : ""}" data-action="select-level" data-level="${n}" ${isUnlocked ? "" : "disabled"}><span>${isUnlocked ? n : "•"}</span><small>${n % 5 === 0 ? "БОСС" : "РЕЙД"}</small></button>`;
+            const stars = number(state.campaign.stars[n]);
+            return `<button class="level-node ${isUnlocked ? "unlocked" : ""} ${selectedLevel === n ? "current" : ""}" data-action="select-level" data-level="${n}" ${isUnlocked ? "" : "disabled"}><span>${isUnlocked ? n : "•"}</span><small>${n % 5 === 0 ? "БОСС" : "РЕЙД"} · ${stars ? "★".repeat(stars) : "—"}</small></button>`;
           }).join("")}
         </div>
         <section class="panel panel-pad">
@@ -779,26 +780,64 @@
     state.resources[reward] = number(state.resources[reward]) + value;
   }
 
-  function resolveMatches() {
+  async function resolveMatches(forcedSpecials = []) {
     let cascades = 0;
     let totalCleared = 0;
-    while (cascades < 8 && battle && battle.hp > 0) {
+    let specialTriggers = 0;
+    while (cascades < MAX_CASCADES && battle && battle.hp > 0) {
       const scanned = scanMatches(battle.board);
-      if (scanned.matches.size === 0) break;
       const clearSet = new Set(scanned.matches);
-      let longLineCount = 0;
-      scanned.lines.forEach((line) => {
-        if (line.length >= 4) {
-          longLineCount += 1;
-          if (line[0][0] === line[line.length - 1][0]) {
-            const row = line[0][0];
-            for (let c = 0; c < BOARD_SIZE; c += 1) clearSet.add(row + "," + c);
-          } else {
-            const col = line[0][1];
-            for (let r = 0; r < BOARD_SIZE; r += 1) clearSet.add(r + "," + col);
+      forcedSpecials.forEach((key) => clearSet.add(key));
+      forcedSpecials = [];
+      if (clearSet.size === 0) break;
+
+      const lineCounts = new Map();
+      scanned.lines.forEach((line) => line.forEach(([r, c]) => {
+        const key = r + "," + c;
+        lineCounts.set(key, (lineCounts.get(key) || 0) + 1);
+      }));
+      let spawn = null;
+      const crossing = Array.from(lineCounts.entries()).find(([key, count]) => count > 1 && !battle.specials[Number(key.split(",")[0])][Number(key.split(",")[1])]);
+      if (crossing) {
+        spawn = { key: crossing[0], type: "bomb" };
+      } else {
+        const longest = scanned.lines.filter((line) => line.length >= 4).sort((x, y) => y.length - x.length)[0];
+        if (longest) {
+          const point = longest[Math.floor((longest.length - 1) / 2)];
+          const key = point[0] + "," + point[1];
+          if (!battle.specials[point[0]][point[1]]) {
+            spawn = { key, type: longest.length >= 5 ? "nova" : (longest[0][0] === longest[longest.length - 1][0] ? "row" : "column") };
           }
         }
-      });
+      }
+
+      const queue = Array.from(clearSet);
+      const triggered = new Set();
+      while (queue.length) {
+        const key = queue.pop();
+        if (triggered.has(key) || (spawn && key === spawn.key)) continue;
+        const [r, c] = key.split(",").map(Number);
+        const special = battle.specials[r] && battle.specials[r][c];
+        if (!special) continue;
+        triggered.add(key);
+        battle.specials[r][c] = null;
+        blastCells(special, r, c).forEach(([br, bc]) => {
+          const blastKey = br + "," + bc;
+          if (!clearSet.has(blastKey)) clearSet.add(blastKey);
+          if (battle.specials[br][bc] && !triggered.has(blastKey)) queue.push(blastKey);
+        });
+      }
+      if (spawn) {
+        const [sr, sc] = spawn.key.split(",").map(Number);
+        battle.specials[sr][sc] = spawn.type;
+        clearSet.delete(spawn.key);
+      }
+
+      battle.clearing = Array.from(clearSet);
+      battle.chainDepth = cascades + 1;
+      render();
+      await wait(135);
+      if (!battle) return totalCleared;
 
       const counts = Object.fromEntries(TILE_TYPES.map((type) => [type, 0]));
       clearSet.forEach((key) => {
@@ -812,42 +851,72 @@
       const lootMultiplier = 1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
+      const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
       const baseDamage = cleared * 3;
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08);
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
       const heroMultiplier = state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1;
-      const comboDamage = longLineCount * 12;
-      const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + comboDamage) * hqMultiplier * heroMultiplier));
+      const specialDamage = triggered.size * 22;
+      const chainDamage = cascades * 6;
+      const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier));
       battle.hp = Math.max(0, battle.hp - damage);
+      battle.lastDamage = damage;
       battle.comboCount += 1;
+      specialTriggers += triggered.size;
+      if (triggered.size) updateQuest("special", triggered.size);
       state.campaign.totalMatches += 1;
       updateQuest("match", 1);
 
-      for (let r = 0; r < BOARD_SIZE; r += 1) {
-        for (let c = 0; c < BOARD_SIZE; c += 1) {
-          if (clearSet.has(r + "," + c)) battle.board[r][c] = null;
-        }
-      }
+      clearSet.forEach((key) => {
+        const [r, c] = key.split(",").map(Number);
+        battle.board[r][c] = null;
+        battle.specials[r][c] = null;
+      });
       for (let c = 0; c < BOARD_SIZE; c += 1) {
         const remaining = [];
         for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
-          if (battle.board[r][c]) remaining.push(battle.board[r][c]);
+          if (battle.board[r][c]) remaining.push({ type: battle.board[r][c], special: battle.specials[r][c] || null });
         }
         for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
-          battle.board[r][c] = remaining[BOARD_SIZE - 1 - r] || createTile();
+          const tile = remaining[BOARD_SIZE - 1 - r];
+          battle.board[r][c] = tile ? tile.type : createTile();
+          battle.specials[r][c] = tile ? tile.special : null;
         }
       }
+
       cascades += 1;
+      const isBoss = battle.level % 5 === 0;
+      const threshold = DATA.balance.bossPhaseThreshold || 0.5;
+      if (isBoss && !battle.bossPhaseTriggered && battle.hp > 0 && battle.hp <= battle.maxHp * threshold) {
+        battle.bossPhaseTriggered = true;
+        battle.moves = Math.max(0, battle.moves - 2);
+        showToast("Босс вошёл в ярость: отряд потерял 2 хода!");
+      }
+
+      battle.clearing = [];
+      battle.animateNextRender = true;
+      render();
+      await wait(245);
     }
-    if (battle && battle.hp > 0 && !hasAnyMove(battle.board)) {
+
+    if (battle && battle.hp > 0 && !hasAnyMove(battle.board, battle.specials)) {
       battle.board = createPlayableBoard();
-      showToast("Поле обновлено — новые комбинации готовы.");
+      battle.specials = createSpecialGrid();
+      showToast("Поле перестроено: доступных комбинаций больше не было.");
+      battle.animateNextRender = true;
+      render();
     }
+    if (battle && cascades >= MAX_CASCADES && scanMatches(battle.board).matches.size) {
+      battle.board = createPlayableBoard();
+      battle.specials = createSpecialGrid();
+      showToast("Цепочка стабилизирована после предельного числа каскадов.");
+    }
+    if (battle && cascades >= 2) updateQuest("combo", 1);
     return totalCleared;
   }
 
-  function tapTile(row, col) {
-    if (!battle || battle.resolving) return;
+  async function tapTile(row, col) {
+    if (!battle || battle.resolving || row < 0 || col < 0 || row >= BOARD_SIZE || col >= BOARD_SIZE) return;
     if (!battle.selected) {
       battle.selected = [row, col];
       render();
@@ -864,28 +933,55 @@
       render();
       return;
     }
+
     const oldValue = battle.board[oldRow][oldCol];
-    battle.board[oldRow][oldCol] = battle.board[row][col];
+    const oldSpecial = battle.specials[oldRow][oldCol];
+    const newValue = battle.board[row][col];
+    const newSpecial = battle.specials[row][col];
+    battle.board[oldRow][oldCol] = newValue;
     battle.board[row][col] = oldValue;
-    if (scanMatches(battle.board).matches.size === 0) {
-      battle.board[row][col] = battle.board[oldRow][oldCol];
+    battle.specials[oldRow][oldCol] = newSpecial;
+    battle.specials[row][col] = oldSpecial;
+
+    const matches = scanMatches(battle.board).matches;
+    const forcedSpecials = [];
+    if (oldSpecial) forcedSpecials.push(row + "," + col);
+    if (newSpecial) forcedSpecials.push(oldRow + "," + oldCol);
+    if (matches.size === 0 && forcedSpecials.length === 0) {
+      battle.board[row][col] = newValue;
       battle.board[oldRow][oldCol] = oldValue;
+      battle.specials[oldRow][oldCol] = oldSpecial;
+      battle.specials[row][col] = newSpecial;
       battle.selected = [row, col];
       render();
       showToast("Такой ход не создаёт комбинацию.");
       return;
     }
+
     battle.selected = null;
     battle.moves -= 1;
     battle.resolving = true;
-    resolveMatches();
-    if (battle && battle.hp <= 0) return winBattle();
-    if (battle && battle.moves <= 0) return loseBattle();
-    battle.resolving = false;
-    battle.animateNextRender = true;
-    saveGame(true);
-    render();
+    try {
+      await resolveMatches(forcedSpecials);
+      if (!battle) return;
+      if (battle.hp <= 0) return winBattle();
+      if (battle.moves <= 0) return loseBattle();
+      battle.resolving = false;
+      battle.clearing = [];
+      saveGame(true);
+      render();
+    } catch (error) {
+      console.error("Could not resolve the board move", error);
+      if (battle) {
+        battle.resolving = false;
+        battle.clearing = [];
+        saveGame(true);
+        render();
+      }
+      showToast("Не удалось завершить ход. Поле сохранено.");
+    }
   }
+
 
   function updateQuest(id, amount = 1) {
     const mission = DATA.missions.find((item) => item.id === id);
@@ -975,17 +1071,23 @@
       const next = level + 1;
       const enemy = DATA.enemies[(next - 1) % DATA.enemies.length];
       const hp = enemyHP(next, true);
-      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, 19 - Math.floor(next / 4)), board: createPlayableBoard(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true };
+      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, 19 - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
       saveGame(true);
       render();
       showToast("Волна " + level + " пройдена. Следующая сильнее!");
       return;
     }
+
+    const stars = battle.moves >= 8 ? 3 : battle.moves >= 4 ? 2 : 1;
+    const previousStars = number(state.campaign.stars[level]);
+    const improvedStars = stars > previousStars;
+    state.campaign.stars[level] = Math.max(previousStars, stars);
+    const starBonus = improvedStars ? stars * 10 : 0;
     const reward = {
       scrap: 55 + level * 7,
       food: 35 + level * 5,
       alloy: 20 + level * 3,
-      coins: 45 + level * 8
+      coins: 45 + level * 8 + starBonus
     };
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
@@ -999,10 +1101,11 @@
     selectedLevel = Math.min(30, Math.max(level + 1, state.campaign.unlocked));
     saveGame(true);
     render();
-    showModal("Победа!", "Отряд вернулся с припасами. Следующий участок города отмечен на карте.", "✦",
+    showModal("Победа!", "Отряд вернулся с припасами. Оценка рейда: " + "★".repeat(stars) + "☆".repeat(3 - stars) + (starBonus ? ". Новый рекорд принёс +" + starBonus + " жетонов." : "."), "✦",
       [["+" + fmt(reward.scrap), "детали"], ["+" + fmt(reward.food), "провизия"], ["+" + fmt(reward.alloy), "сплав"], ["+" + fmt(reward.coins), "жетоны"]],
-      [{ text: "Следующий рейд", action: "next-level", primary: true }, { text: "В убежище", action: "close-modal" }]);
+      [{ text: level >= 30 ? "К карте рейдов" : "Следующий рейд", action: "next-level", primary: true }, { text: "В убежище", action: "close-modal" }]);
   }
+
 
   function loseBattle() {
     if (!battle) return;
@@ -1013,7 +1116,7 @@
     saveGame(true);
     render();
     showModal(wasArcade ? "Оборона завершена" : "Отряд отступил", wasArcade ? "Вы продержались до волны " + level + ". Попробуйте побить рекорд." : "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
-      [["0", "награда"], ["1", "энергия за попытку"]],
+      wasArcade ? [[String(Math.max(0, level - 1)), "волн пройдено"], ["1", "энергия за запуск"]] : [["0", "награда"], ["1", "энергия за попытку"]],
       [{ text: wasArcade ? "Ещё попытка" : "Повторить рейд", action: wasArcade ? "start-arcade" : "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
   }
 
@@ -1054,8 +1157,8 @@
   }
 
   function showRules() {
-    showModal("Как играть", "Меняйте местами соседние элементы, чтобы собрать три или больше одинаковых. Боеприпасы наносят больше урона, остальные комбинации добывают ресурсы. Линия из четырёх и более элементов усиливает эффект. Развивайте здания и выбирайте героя под свой стиль.", "⌘",
-      [["22", "хода в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
+    showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
+      [["19", "ходов в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
       [{ text: "Понятно", action: "close-modal", primary: true }]);
   }
 
