@@ -715,7 +715,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle, board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" ? state.heroSkills.sana : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -748,7 +748,7 @@
       rewardMultiplier: modifier.reward,
       hp: modifiedHp,
       maxHp: modifiedHp,
-      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves),
+      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" ? state.heroSkills.sana : 0)),
       board: createPlayableBoard(),
       specials: createSpecialGrid(),
       selected: null,
@@ -1177,7 +1177,7 @@
       scrap: Math.floor((55 + level * 7) * (battle.rewardMultiplier || 1)),
       food: Math.floor((35 + level * 5) * (battle.rewardMultiplier || 1)),
       alloy: Math.floor((20 + level * 3) * (battle.rewardMultiplier || 1)),
-      coins: Math.floor((45 + level * 8 + starBonus) * (battle.rewardMultiplier || 1))
+      coins: Math.floor((45 + level * 8 + starBonus) * (battle.rewardMultiplier || 1) * residentMultiplier("hq"))
     };
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
@@ -1403,28 +1403,29 @@
   }
 
   function renderArmory() {
-    const job = state.armory.crafting, item = job && DATA.equipment.find(x=>x.id===job.id), ready = job && Date.now() >= job.endsAt;
+    const job = state.armory.crafting, item = job && DATA.equipment.find(x => x.id === job.id), ready = job && Date.now() >= job.endsAt;
     let html = '<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">';
-    html += ['Оружие','Броня','Модуль'].map(s => { const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]); return '<div><span>'+s+'</span><strong>'+(x?x.name:'Пусто')+'</strong></div>'; }).join('');
-    html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: '+state.collection.blueprints+'</div>' + (job ? '<p class="subtle">Изготовление: '+item.name+' · '+remainingLabel(job.endsAt)+'</p><button class="btn btn-primary btn-block" data-action="collect-craft" '+(ready?'':'disabled')+'>Забрать снаряжение</button>' : '<p class="subtle">Мастерская изготавливает одно снаряжение за раз. После завершения предмет нужно забрать.</p>') + '</section><section class="equipment-grid">';
+    html += ['Оружие','Броня','Модуль'].map(slot => { const x = DATA.equipment.find(i => i.id === state.armory.equipped[slot]); return '<div><span>' + slot + '</span><strong>' + (x ? x.name + ' · ур. ' + (state.armory.levels[x.id] || 0) : 'Пусто') + '</strong></div>'; }).join('');
+    html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: ' + state.collection.blueprints + '</div>' + (job ? '<p class="subtle">Изготовление: ' + item.name + ' · ' + remainingLabel(job.endsAt) + '</p><button class="btn btn-primary btn-block" data-action="collect-craft" ' + (ready ? '' : 'disabled') + '>Забрать снаряжение</button>' : '<p class="subtle">Можно изготовить первый экземпляр или создать дубликат для разборки. Производство идёт по таймеру.</p>') + '</section><section class="equipment-grid">';
     html += DATA.equipment.map(x => {
-      const own=state.armory.owned.includes(x.id), eq=state.armory.equipped[x.slot]===x.id, canCraft=!own&&!job&&canAfford(x.cost)&&state.collection.blueprints>=x.blueprintCost;
-      const label=eq?'Экипировано':own?'Надеть':job?'Мастерская занята':!canAfford(x.cost)?'Не хватает ресурсов':state.collection.blueprints<x.blueprintCost?'Не хватает чертежей':'Начать производство';
-      const action=own?'equip-equipment':'start-craft';
-      return '<article class="equipment-card"><div class="equipment-icon">'+x.icon+'</div><span class="rarity">'+x.rarity+'</span><strong>'+x.name+'</strong><small>'+x.slot+' · '+x.description+'</small><div class="building-cost">'+(own?'В коллекции':costMarkup(x.cost)+' · '+x.blueprintCost+' черт.')+'</div><small>Производство: '+Math.round(x.craftMs/360000)/10+' ч</small><button class="btn btn-small '+(eq?'btn-secondary':'btn-primary')+'" data-action="'+action+'" data-id="'+x.id+'" '+((eq||(!own&&!canCraft))?'disabled':'')+'>'+label+'</button></article>';
+      const own = state.armory.owned.includes(x.id), copies = number(state.armory.copies[x.id]), level = number(state.armory.levels[x.id]), eq = state.armory.equipped[x.slot] === x.id;
+      const canCraft = !job && canAfford(x.cost) && state.collection.blueprints >= x.blueprintCost;
+      const label = job ? 'Мастерская занята' : !canAfford(x.cost) ? 'Не хватает ресурсов' : state.collection.blueprints < x.blueprintCost ? 'Не хватает чертежей' : own ? 'Создать дубликат' : 'Начать производство';
+      return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + x.rarity + ' · ур. ' + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
+        (own ? '<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="' + x.id + '" ' + (level >= 5 || !canAfford({ scrap: 70 + level * 55, alloy: 18 + level * 14 }) ? 'disabled' : '') + '>Улучшить · ур. ' + (level + 1) + '</button>' + (copies > 1 && !eq ? '<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="' + x.id + '">Разобрать дубликат</button>' : '') : '') + '</article>';
     }).join('');
     return html + '</section></main>';
   }
   function startCraft(id) {
     const x=DATA.equipment.find(item=>item.id===id);
-    if(!x||state.armory.crafting||state.armory.owned.includes(id)||state.collection.blueprints<x.blueprintCost||!spend(x.cost)) return showToast('Не хватает ресурсов, чертежей или мастерская занята.');
+    if(!x||state.armory.crafting||state.collection.blueprints<x.blueprintCost||!spend(x.cost)) return showToast('Не хватает ресурсов, чертежей или мастерская занята.');
     state.collection.blueprints-=x.blueprintCost; const now=Date.now(); state.armory.crafting={id:id,startedAt:now,endsAt:now+x.craftMs};
     saveGame(true); render(); showToast('Производство запущено. Снаряжение будет готово позже.');
   }
   function collectCraft() {
     const job=state.armory.crafting; if(!job||Date.now()<job.endsAt) return;
     const x=DATA.equipment.find(item=>item.id===job.id); if(!x) return;
-    state.armory.owned.push(x.id); state.armory.crafting=null; saveGame(true); render(); showToast(x.name+' готово. Теперь его можно экипировать.');
+    if(!state.armory.owned.includes(x.id))state.armory.owned.push(x.id);state.armory.copies[x.id]=number(state.armory.copies[x.id])+1;state.armory.crafting=null; saveGame(true); render(); showToast(x.name+' готово. Теперь его можно экипировать.');
   }
 
   function equipEquipment(id) {
@@ -1718,6 +1719,17 @@
       case "start-expedition": startExpedition(actionNode.dataset.id); break;
       case "claim-expedition": claimExpedition(actionNode.dataset.id); break;
       case "claim-event": claimEvent(); break;
+      case "resident-recruit": residentRecruit(actionNode.dataset.id); break;
+      case "resident-assign": residentAssign(actionNode.dataset.id); break;
+      case "claim-region": claimRegion(actionNode.dataset.id); break;
+      case "start-defense": startDefense(); break;
+      case "claim-defense": claimDefense(); break;
+      case "radio-choice": resolveRadio(actionNode.dataset.id); break;
+      case "upgrade-skill": upgradeHeroSkill(actionNode.dataset.id); break;
+      case "claim-global-operation": claimGlobalOperation(); break;
+      case "prestige": performPrestige(); break;
+      case "upgrade-equipment": upgradeEquipment(actionNode.dataset.id); break;
+      case "dismantle-equipment": dismantleEquipment(actionNode.dataset.id); break;
       case "claim-season": claimSeason(actionNode.dataset.id); break;
       case "select-hero": selectHero(actionNode.dataset.id); break;
       case "claim-mission": claimMission(actionNode.dataset.id); break;
