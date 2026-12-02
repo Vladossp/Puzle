@@ -8,7 +8,7 @@ require("../game-data.js");
 const data = window.GAME_DATA;
 assert.ok(data, "window.GAME_DATA must be defined");
 assert.equal(data.balance.boardSize, 7, "board size must be 7");
-assert.equal(data.balance.movesPerBattle, 22, "battle turn limit must be 22");
+assert.equal(data.balance.movesPerBattle, 19, "campaign battles should have a tighter move limit");\nassert.equal(data.balance.campaignDailyLimit, 8, "campaign daily entry cap must be 8");\nassert.equal(data.balance.arcadeDailyRuns, 3, "arcade daily run cap must be 3");
 assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
 assert.equal(data.balance.energyCap, 5, "base energy cap must be 5");
 assert.equal(data.balance.energyRegenMs, 20 * 60 * 1000, "energy must regenerate every 20 minutes");
@@ -45,7 +45,7 @@ assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must 
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
 assert.ok(app.includes('reward === "energy"'), "energy tile reward must update the energy meter");
-assert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
+assert.ok(app.includes("installSwipeControls()"), "swipe controls must be installed");\nassert.ok(app.includes("function startArcade()"), "endless arcade mode must exist");\nassert.ok(app.includes("state.daily.raidsPlayed >= 8"), "campaign daily cap must be enforced");\nassert.ok(app.includes("state.daily.arcadeRuns >= 3"), "arcade daily cap must be enforced");\nassert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
 assert.ok(app.includes("Math.min(24, elapsedCycles)"), "offline production must be capped at 24 cycles per catch-up");
 assert.ok(app.includes("cloud && (!local || cloud.updatedAt > local.updatedAt)"), "cloud save must load when no local save exists");
 assert.ok(app.includes('banner_location: "bottom"'), "banner must be requested at the bottom of the screen");
