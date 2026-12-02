@@ -1359,19 +1359,20 @@
       const row = start.row + (vertical ? (dy > 0 ? 1 : -1) : 0);
       const col = start.col + (vertical ? 0 : (dx > 0 ? 1 : -1));
       if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
-        suppressedSwipeClick = { row: start.row, col: start.col };
+        suppressedSwipeClick = { row: start.row, col: start.col, expiresAt: Date.now() + 400 };
+        if (event.cancelable) event.preventDefault();
         tapTile(start.row, start.col);
         tapTile(row, col);
       }
       start = null;
-    }, { passive: true });
+    }, { passive: false });
     document.addEventListener("pointercancel", () => { start = null; }, { passive: true });
   }
 
   function onClick(event) {
     const clickedCell = event.target.closest("[data-cell]");
     if (suppressedSwipeClick) {
-      const suppress = clickedCell &&
+      const suppress = clickedCell && Date.now() <= suppressedSwipeClick.expiresAt &&
         number(clickedCell.dataset.row) === suppressedSwipeClick.row &&
         number(clickedCell.dataset.col) === suppressedSwipeClick.col;
       suppressedSwipeClick = null;
