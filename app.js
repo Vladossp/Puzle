@@ -1410,7 +1410,8 @@
     html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: ' + state.collection.blueprints + '</div>' + (job ? '<p class="subtle">Изготовление: ' + item.name + ' · ' + remainingLabel(job.endsAt) + '</p><button class="btn btn-primary btn-block" data-action="collect-craft" ' + (ready ? '' : 'disabled') + '>Забрать снаряжение</button>' : '<p class="subtle">Можно изготовить первый экземпляр или создать дубликат для разборки. Производство идёт по таймеру.</p>') + '</section><section class="equipment-grid">';
     html += DATA.equipment.map(x => {
       const own = state.armory.owned.includes(x.id), copies = number(state.armory.copies[x.id]), level = number(state.armory.levels[x.id]), eq = state.armory.equipped[x.slot] === x.id;
-      const rarity = level >= 4 ? "Легендарное" : level >= 3 ? "Эпическое" : level >= 1 ? "Редкое" : x.rarity;
+      const rarityRank = ({ "Обычное": 0, "Редкое": 1, "Эпическое": 2, "Легендарное": 3 }[x.rarity] || 0) + Math.floor(level / 2);
+      const rarity = ["Обычное", "Редкое", "Эпическое", "Легендарное"][Math.min(3, rarityRank)];
       const canCraft = !job && canAfford(x.cost) && state.collection.blueprints >= x.blueprintCost;
       const label = job ? 'Мастерская занята' : !canAfford(x.cost) ? 'Не хватает ресурсов' : state.collection.blueprints < x.blueprintCost ? 'Не хватает чертежей' : own ? 'Создать дубликат' : 'Начать производство';
       return '<article class="equipment-card"><div class="equipment-icon">' + x.icon + '</div><span class="rarity">' + rarity + ' · ур. ' + level + '/5</span><strong>' + x.name + '</strong><small>' + x.slot + ' · ' + x.description + '</small><div class="building-cost">Экземпляров: ' + copies + ' · ' + (own ? 'Бонус усилен до +' + Math.round(x.bonus * (1 + level * .25) * 100) + '%' : costMarkup(x.cost) + ' · ' + x.blueprintCost + ' черт.') + '</div><small>Производство: ' + Math.round(x.craftMs / 360000) / 10 + ' ч</small><button class="btn btn-small ' + (eq ? 'btn-secondary' : 'btn-primary') + '" data-action="' + (own ? 'equip-equipment' : 'start-craft') + '" data-id="' + x.id + '" ' + (eq || (!own && !canCraft) ? 'disabled' : '') + '>' + (eq ? 'Экипировано' : own ? 'Надеть' : label) + '</button>' +
@@ -1554,6 +1555,13 @@
   }
   function performPrestige() {
     if (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45) return showToast("Нужны завершённая кампания, штаб 8 уровня и 45 побед.");
+    showModal("Начать новый цикл?", "Сбросятся кампания, уровни зданий, базовые ресурсы, экспедиции и открытие регионов. Герои, навыки, жители, экипировка и коллекция сохранятся. Продолжить?", "↻", [], [
+      { text: "Отмена", action: "close-modal" },
+      { text: "Подтвердить престиж", action: "confirm-prestige", primary: true }
+    ]);
+  }
+  function confirmPrestige() {
+    if (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45) return showToast("Условия престижа больше не выполнены.");
     state.prestige.level += 1;
     state.resources = { ...DATA.balance.startingResources };
     state.campaign = { unlocked: 1, wins: 0, totalMatches: 0, completed: false, stars: {} };
@@ -1744,6 +1752,7 @@
       case "upgrade-skill": upgradeHeroSkill(actionNode.dataset.id); break;
       case "claim-global-operation": claimGlobalOperation(); break;
       case "prestige": performPrestige(); break;
+      case "confirm-prestige": closeModal(); confirmPrestige(); break;
       case "upgrade-equipment": upgradeEquipment(actionNode.dataset.id); break;
       case "dismantle-equipment": dismantleEquipment(actionNode.dataset.id); break;
       case "claim-season": claimSeason(actionNode.dataset.id); break;
