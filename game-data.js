@@ -1,10 +1,12 @@
 window.GAME_DATA = {
-  version: 1,
+  version: 2,
   balance: {
     boardSize: 7,
     movesPerBattle: 19,
+    maxCascadesPerMove: 10,
     campaignDailyLimit: 8,
     arcadeDailyRuns: 3,
+    bossPhaseThreshold: 0.5,
     energyCap: 5,
     energyRegenMs: 20 * 60 * 1000,
     hydroProductionMs: 45 * 60 * 1000,
@@ -46,8 +48,10 @@ window.GAME_DATA = {
     { name: "Смотритель квартала", subtitle: "Командир вражеской группы", icon: "👹" }
   ],
   missions: [
-    { id: "win", title: "На разведку", description: "Завершите две вылазки и вернитесь с припасами.", target: 2, rewardText: "120 жетонов · 35 деталей", reward: { coins: 120, scrap: 35 } },
-    { id: "match", title: "Разбор завалов", description: "Соберите 12 комбинаций на игровом поле.", target: 12, rewardText: "35 сплава · 60 провизии", reward: { alloy: 35, food: 60 } },
-    { id: "upgrade", title: "Укрепить периметр", description: "Улучшите любую постройку один раз.", target: 1, rewardText: "140 жетонов · 25 деталей", reward: { coins: 140, scrap: 25 } }
+    { id: "win", title: "Разведка периметра", description: "Успешно завершите два рейда.", target: 2, rewardText: "100 жетонов · 35 деталей", reward: { coins: 100, scrap: 35 } },
+    { id: "match", title: "Разбор завалов", description: "Соберите 20 комбинаций за рейды.", target: 20, rewardText: "30 сплава · 55 провизии", reward: { alloy: 30, food: 55 } },
+    { id: "upgrade", title: "Укрепить периметр", description: "Улучшите любую постройку один раз.", target: 1, rewardText: "110 жетонов · 30 деталей", reward: { coins: 110, scrap: 30 } },
+    { id: "special", title: "Тактический заряд", description: "Активируйте три специальные фишки.", target: 3, rewardText: "35 сплава · 75 жетонов", reward: { alloy: 35, coins: 75 } },
+    { id: "combo", title: "Цепная реакция", description: "Вызовите две цепочки каскадных совпадений.", target: 2, rewardText: "65 провизии · 90 жетонов", reward: { food: 65, coins: 90 } }
   ]
 };
