@@ -11,6 +11,8 @@ assert.equal(data.balance.boardSize, 7, "board size must be 7");
 assert.equal(data.balance.movesPerBattle, 19, "campaign battles should have a tighter move limit");
 assert.equal(data.balance.campaignDailyLimit, 8, "campaign daily entry cap must be 8");
 assert.equal(data.balance.arcadeDailyRuns, 3, "arcade daily run cap must be 3");
+assert.equal(data.balance.maxCascadesPerMove, 10, "cascade loop must have a finite cap");
+assert.equal(data.balance.bossPhaseThreshold, 0.5, "boss phase should trigger at half health");
 assert.equal(data.balance.rewardedAdsPerDay, 3, "rewarded ad cap must be 3");
 assert.equal(data.balance.energyCap, 5, "base energy cap must be 5");
 assert.equal(data.balance.energyRegenMs, 20 * 60 * 1000, "energy must regenerate every 20 minutes");
@@ -19,7 +21,8 @@ assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
 assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the energy meter");
 assert.equal(data.buildings.length, 4, "four buildings are expected");
 assert.equal(data.heroes.length, 3, "three heroes are expected");
-assert.equal(data.missions.length, 3, "three daily missions are expected");
+assert.equal(data.missions.length, 5, "five daily missions are expected");
+assert.deepEqual(data.missions.map((mission) => mission.id), ["win", "match", "upgrade", "special", "combo"]);
 assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
 assert.equal(data.balance.rewardedAdScrap, 45, "rewarded ad must grant 45 scrap");
 assert.equal(data.balance.rewardedAdEnergy, 2, "rewarded ad must grant two energy");
@@ -49,9 +52,17 @@ assert.ok(app.includes("result.result !== true"), "reward must be gated by succe
 assert.ok(app.includes('reward === "energy"'), "energy tile reward must update the energy meter");
 assert.ok(app.includes("installSwipeControls()"), "swipe controls must be installed");
 assert.ok(app.includes("function startArcade()"), "endless arcade mode must exist");
-assert.ok(app.includes("state.daily.raidsPlayed >= 8"), "campaign daily cap must be enforced");
-assert.ok(app.includes("state.daily.arcadeRuns >= 3"), "arcade daily cap must be enforced");
+assert.ok(app.includes("state.daily.raidsPlayed >= MAX_DAILY_RAIDS"), "campaign daily cap must be enforced");
+assert.ok(app.includes("state.daily.arcadeRuns >= MAX_ARCADE_RUNS"), "arcade daily cap must be enforced");
 assert.ok(app.includes("createPlayableBoard()"), "battle board must be guaranteed to have a valid move");
+assert.ok(app.includes("function createSpecialGrid()"), "each battle needs a special tile grid");
+assert.ok(app.includes("function blastCells(type, row, col)"), "special tile blast rules must exist");
+assert.ok(app.includes("async function resolveMatches(forcedSpecials = [])"), "matches must resolve in animated stages");
+assert.ok(app.includes("battle.specials[oldRow][oldCol] = newSpecial"), "special tiles must move with their tile");
+assert.ok(app.includes("battle.bossPhaseTriggered"), "boss second phase must be tracked");
+assert.ok(app.includes("state.campaign.stars[level]"), "campaign star scores must be persisted");
+assert.ok(app.includes("createDailyState()"), "daily tasks must reset from the configured mission list");
+assert.ok(app.includes("swipeSuppressUntil"), "swipe must not suppress unrelated later clicks");
 assert.ok(app.includes("Math.min(24, elapsedCycles)"), "offline production must be capped at 24 cycles per catch-up");
 assert.ok(app.includes("cloud && (!local || cloud.updatedAt > local.updatedAt)"), "cloud save must load when no local save exists");
 assert.ok(app.includes('banner_location: "bottom"'), "banner must be requested at the bottom of the screen");
@@ -61,4 +72,8 @@ for (const tile of Object.values(data.tiles)) {
   assert.ok(css.includes(".tile-" + tile.css), "missing tile style: " + tile.css);
 }
 
-console.log("Smoke checks passed: data schema, required files, script order, VK ads hooks and tile styles.");
+assert.ok(css.includes(".tile-special-bomb"), "special bomb tiles need a visual style");
+assert.ok(css.includes(".tile-clearing"), "matched tiles need a clearing animation");
+assert.ok(css.includes("@keyframes tileFall"), "new tiles need a falling animation");
+assert.ok(!app.includes('[["22", "хода в рейде"]'), "rules must not show obsolete move count");
+console.log("Smoke checks passed: schema, campaign, arcade, special tiles, animations, saves, ads and required assets.");
