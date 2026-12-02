@@ -294,3 +294,18 @@
 - Экспедиции: одновременно выполняется одна экспедиция; у каждой есть время, завершение и отдельное получение добычи. Ресурсы, чертежи и артефакты начисляются после таймера.
 - Арсенал: изготовление одного предмета за раз. Нужны ресурсы и чертежи; после таймера игрок отдельно забирает предмет. Получение не экипирует его автоматически.
 - Старые сохранения дополняются полями raidPasses, crafting, active expedition и arcade XP без сброса существующего прогресса.
+
+
+## 11. Survival expansion systems
+
+The project now includes the following single-player systems and must preserve their compatibility with existing saves:
+- Residents: four recruitable specialists, one assignment per resident, building-specific bonuses.
+- World map: six regions unlocked by campaign sector progress; each region can be claimed once.
+- Shelter defense: one timed two-hour defense operation per 24 hours; success is determined and stored when the operation begins.
+- Equipment progression: equipment can be crafted more than once, upgraded through five levels with rarity tiers, and duplicate copies can be dismantled when not equipped.
+- Radio encounters: a random signal becomes available at launch and then every six hours; choices can spend resources and grant rewards.
+- Hero skill trees: three upgrade ranks for each hero; a hero must be unlocked before its tree can be upgraded. Skills affect that hero's combat, loot, or expedition role.
+- Weekly operation: personal damage contribution and a reward. In the current no-server MVP this progress is local to the player's save. Do not describe it as a real shared global event until a backend stores and aggregates contributions across users.
+- Prestige: optional reset after campaign completion, HQ level 8, and 45 campaign wins. It resets campaign, buildings, base resources, daily progress, expedition claims and region claims; it retains heroes, equipment, hero skills, residents, and collection. Each prestige grants a permanent +2% damage and loot bonus.
+
+Do not add PvP, alliances, mandatory personal-data collection, or server-only claims without an explicit product decision. Continue to migrate older saves safely and test every new action against double-claim and invalid-state cases.
