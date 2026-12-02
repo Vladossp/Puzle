@@ -416,7 +416,7 @@
 
         <section class="reward-ad-card">
           <div class="ad-icon">▶</div>
-          <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Видео даст +45 деталей и 1 дополнительный вход в рейд. Проходок: ${state.raidPasses}.</span></div>
+          <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Видео даст +25 деталей и 1 дополнительный вход в рейд. Проходок: ${state.raidPasses}.</span></div>
           <button class="btn btn-small btn-secondary" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>Смотреть</button>
         </section>
         <p class="footer-note">Гидропоника производит провизию, пока вас нет. Энергия восстанавливается со временем. Прогресс хранится на устройстве и синхронизируется с VK, когда это доступно.</p>
@@ -472,7 +472,7 @@
           <div class="action-row">
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.raidPasses+" проходка"}</button>
           </div>
-          <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.raidPasses}. Энергия восстанавливается за 30 минут.</p>
+          <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.raidPasses}. Энергия восстанавливается за 60 минут.</p>
         ${state.campaign.completed ? `<section class="arcade-unlock"><div class="eyebrow">Дополнительный режим</div><h2>Аркада · Бесконечная оборона</h2><p class="subtle">Волны становятся сильнее. Цель — продержаться как можно дольше и побить рекорд.</p><div class="subtle">Рекорд: ${state.arcade.best} волн · Сегодня: ${state.daily.arcadeRuns}/${MAX_ARCADE_RUNS} запусков · Бесплатно</div><div class="subtle">Ранг: ${arcadeRank(state.arcade.xp||0).name} · ${state.arcade.xp||0} опыта</div><button class="btn btn-primary btn-block" data-action="start-arcade" ${state.daily.arcadeRuns >= MAX_ARCADE_RUNS ? "disabled" : ""}>Начать бесплатно</button></section>` : ""}
         </section>
       </main>`;
