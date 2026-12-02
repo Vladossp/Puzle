@@ -195,7 +195,8 @@
         await bridge.send("VKWebAppShowBannerAd", {
           banner_location: "bottom",
           layout_type: "resize",
-          height_type: "compact"
+          height_type: "compact",
+          can_close: true
         });
       }
     } catch (error) {
