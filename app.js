@@ -1346,11 +1346,67 @@
   function currentWeekKey(){const d=new Date(),y=new Date(d.getFullYear(),0,1);return d.getFullYear()+"-W"+Math.ceil((((d-y)/86400000)+y.getDay()+1)/7);}
   function ensureEventWeek(){const k=currentWeekKey();if(state.event.week!==k)state.event={week:k,bossDamage:0,claimed:false};}
   function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x?1+x.bonus:1;}
-  function renderExpeditions(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">За пределами периметра</div><h1>Карта экспедиций</h1></div></div><section class="expedition-map">${DATA.expeditions.map((x,i)=>{const open=state.campaign.unlocked>=x.requirement,done=state.expeditions.claimed.includes(x.id);return `<article class="expedition-node ${open?"open":"locked"}"><div class="expedition-icon">${["⌖","▤","✚","ϟ","☣"][i]}</div><div class="expedition-copy"><strong>${x.name}</strong><span>${x.danger} опасность · сектор ${x.requirement}+</span><p>${x.description}</p><small>${Object.entries(x.reward).map(([k,v])=>v+" "+({scrap:"дет.",food:"пров.",alloy:"спл.",coins:"жет."}[k])).join(" · ")}</small></div><button class="btn btn-small ${done?"btn-secondary":"btn-primary"}" data-action="claim-expedition" data-id="${x.id}" ${!open||done?"disabled":""}>${done?"Пройдено":open?"Отправиться":"Закрыто"}</button></article>`;}).join("")}</section></main>`;}
-  function claimExpedition(id){const x=DATA.expeditions.find(i=>i.id===id);if(!x||state.expeditions.claimed.includes(id)||state.campaign.unlocked<x.requirement)return;Object.entries(x.reward).forEach(([k,v])=>state.resources[k]+=v);state.expeditions.claimed.push(id);if(id==="nest")state.collection.artifacts+=2;saveGame(true);render();showToast("Экспедиция завершена. Припасы доставлены!");}
-  function renderArmory(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">${["Оружие","Броня","Модуль"].map(s=>{const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]);return `<div><span>${s}</span><strong>${x?x.name:"Пусто"}</strong></div>`;}).join("")}</div></section><section class="equipment-grid">${DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),eq=state.armory.equipped[x.slot]===x.id;return `<article class="equipment-card"><div class="equipment-icon">${x.icon}</div><span class="rarity">${x.rarity}</span><strong>${x.name}</strong><small>${x.slot} · ${x.description}</small><div class="building-cost">${own?"В коллекции":costMarkup(x.cost)}</div><button class="btn btn-small ${eq?"btn-secondary":"btn-primary"}" data-action="${own?"equip-equipment":"buy-equipment"}" data-id="${x.id}" ${eq||(!own&&!canAfford(x.cost))?"disabled":""}>${eq?"Экипировано":own?"Надеть":"Создать"}</button></article>`;}).join("")}</section></main>`;}
-  function buyEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||state.armory.owned.includes(id))return;if(!spend(x.cost))return showToast("Не хватает материалов.");state.armory.owned.push(id);state.armory.equipped[x.slot]=id;saveGame(true);render();showToast(x.name+" изготовлен и экипирован.");}
-  function equipEquipment(id){const x=DATA.equipment.find(i=>i.id===id);if(!x||!state.armory.owned.includes(id))return;state.armory.equipped[x.slot]=id;saveGame(true);render();showToast("Снаряжение обновлено.");}
+  function remainingLabel(endsAt) {
+    const ms = Math.max(0, number(endsAt) - Date.now());
+    if (!ms) return 'Готово к получению';
+    const hours = Math.floor(ms / 3600000), minutes = Math.ceil((ms % 3600000) / 60000);
+    return hours ? hours + ' ч ' + minutes + ' мин' : minutes + ' мин';
+  }
+  function startExpedition(id) {
+    const item = DATA.expeditions.find(x => x.id === id);
+    if (!item || state.expeditions.active || state.expeditions.claimed.includes(id) || state.campaign.unlocked < item.requirement) return;
+    const now = Date.now(); state.expeditions.active = {id:id,startedAt:now,endsAt:now+item.durationMs};
+    saveGame(true); render(); showToast('Отряд отправлен. Вернитесь позже за добычей.');
+  }
+  function claimExpedition(id) {
+    const item = DATA.expeditions.find(x => x.id === id), active = state.expeditions.active;
+    if (!item || !active || active.id !== id || Date.now() < active.endsAt || state.expeditions.claimed.includes(id)) return;
+    Object.entries(item.reward).forEach(([key,value]) => { state.resources[key] += value; });
+    state.collection.blueprints += number(item.blueprints); state.collection.artifacts += number(item.artifacts);
+    state.expeditions.claimed.push(id); state.expeditions.active = null;
+    saveGame(true); render(); showToast('Экспедиция завершена: добыча доставлена.');
+  }
+  function renderExpeditions() {
+    const active = state.expeditions.active;
+    let html = '<main class="screen"><div class="section-head"><div><div class="eyebrow">За пределами периметра</div><h1>Карта экспедиций</h1></div></div>';
+    html += '<section class="panel panel-pad"><div class="eyebrow">Экспедиционный отряд</div><strong>' + (active ? DATA.expeditions.find(x=>x.id===active.id).name : 'Свободен') + '</strong><p class="subtle">' + (active ? remainingLabel(active.endsAt) : 'Можно отправить отряд на одно задание. Добыча выдаётся после возвращения.') + '</p></section><section class="expedition-map">';
+    html += DATA.expeditions.map((x,i) => {
+      const open = state.campaign.unlocked >= x.requirement, done = state.expeditions.claimed.includes(x.id), isActive = active && active.id === x.id, ready = isActive && Date.now() >= active.endsAt;
+      const loot = Object.entries(x.reward).map(([k,v]) => v + ' ' + ({scrap:'дет.',food:'пров.',alloy:'спл.',coins:'жет.'}[k])).join(' · ');
+      const extra = [x.blueprints ? x.blueprints+' черт.' : '', x.artifacts ? x.artifacts+' арт.' : ''].filter(Boolean).join(' · ');
+      const action = isActive ? 'claim-expedition' : 'start-expedition';
+      const label = done ? 'Пройдено' : isActive ? (ready ? 'Забрать добычу' : remainingLabel(active.endsAt)) : open ? (active ? 'Отряд занят' : 'Отправить · '+Math.round(x.durationMs/3600000)+' ч') : 'Закрыто';
+      const disabled = !open || done || (active && !isActive) || (isActive && !ready);
+      return '<article class="expedition-node '+(open?'open':'locked')+'"><div class="expedition-icon">'+['⌖','▤','✚','ϟ','☣'][i]+'</div><div class="expedition-copy"><strong>'+x.name+'</strong><span>'+x.danger+' опасность · сектор '+x.requirement+'+</span><p>'+x.description+'</p><small>'+loot+(extra?' · '+extra:'')+'</small></div><button class="btn btn-small '+(ready?'btn-primary':'btn-secondary')+'" data-action="'+action+'" data-id="'+x.id+'" '+(disabled?'disabled':'')+'>'+label+'</button></article>';
+    }).join('');
+    return html + '</section></main>';
+  }
+
+  function renderArmory() {
+    const job = state.armory.crafting, item = job && DATA.equipment.find(x=>x.id===job.id), ready = job && Date.now() >= job.endsAt;
+    let html = '<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">';
+    html += ['Оружие','Броня','Модуль'].map(s => { const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]); return '<div><span>'+s+'</span><strong>'+(x?x.name:'Пусто')+'</strong></div>'; }).join('');
+    html += '</div><div class="eyebrow" style="margin-top:14px">Чертежи: '+state.collection.blueprints+'</div>' + (job ? '<p class="subtle">Изготовление: '+item.name+' · '+remainingLabel(job.endsAt)+'</p><button class="btn btn-primary btn-block" data-action="collect-craft" '+(ready?'':'disabled')+'>Забрать снаряжение</button>' : '<p class="subtle">Мастерская изготавливает одно снаряжение за раз. После завершения предмет нужно забрать.</p>') + '</section><section class="equipment-grid">';
+    html += DATA.equipment.map(x => {
+      const own=state.armory.owned.includes(x.id), eq=state.armory.equipped[x.slot]===x.id, canCraft=!own&&!job&&canAfford(x.cost)&&state.collection.blueprints>=x.blueprintCost;
+      const label=eq?'Экипировано':own?'Надеть':job?'Мастерская занята':!canAfford(x.cost)?'Не хватает ресурсов':state.collection.blueprints<x.blueprintCost?'Не хватает чертежей':'Начать производство';
+      const action=own?'equip-equipment':'start-craft';
+      return '<article class="equipment-card"><div class="equipment-icon">'+x.icon+'</div><span class="rarity">'+x.rarity+'</span><strong>'+x.name+'</strong><small>'+x.slot+' · '+x.description+'</small><div class="building-cost">'+(own?'В коллекции':costMarkup(x.cost)+' · '+x.blueprintCost+' черт.')+'</div><small>Производство: '+Math.round(x.craftMs/360000)/10+' ч</small><button class="btn btn-small '+(eq?'btn-secondary':'btn-primary')+'" data-action="'+action+'" data-id="'+x.id+'" '+((eq||(!own&&!canCraft))?'disabled':'')+'>'+label+'</button></article>';
+    }).join('');
+    return html + '</section></main>';
+  }
+  function startCraft(id) {
+    const x=DATA.equipment.find(item=>item.id===id);
+    if(!x||state.armory.crafting||state.armory.owned.includes(id)||state.collection.blueprints<x.blueprintCost||!spend(x.cost)) return showToast('Не хватает ресурсов, чертежей или мастерская занята.');
+    state.collection.blueprints-=x.blueprintCost; const now=Date.now(); state.armory.crafting={id:id,startedAt:now,endsAt:now+x.craftMs};
+    saveGame(true); render(); showToast('Производство запущено. Снаряжение будет готово позже.');
+  }
+  function collectCraft() {
+    const job=state.armory.crafting; if(!job||Date.now()<job.endsAt) return;
+    const x=DATA.equipment.find(item=>item.id===job.id); if(!x) return;
+    state.armory.owned.push(x.id); state.armory.crafting=null; saveGame(true); render(); showToast(x.name+' готово. Теперь его можно экипировать.');
+  }
+
   function renderEvents(){ensureEventWeek();const t=1200,p=Math.min(t,state.event.bossDamage);return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Ограниченные операции</div><h1>События</h1></div><div class="level-pill">НЕДЕЛЯ</div></div><section class="event-boss"><div class="boss-art">☣</div><div class="eyebrow">ЕЖЕНЕДЕЛЬНЫЙ БОСС</div><h2>Титан заражённых</h2><p>Наносите урон в рейдах. Вклад обновляется каждую неделю.</p><div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(p/t*100)}%"></span></div><small>${fmt(p)} / ${fmt(t)}</small></div><div class="building-cost">Награда: 120 жетонов · 70 сплава · 2 артефакта</div><button class="btn btn-primary btn-block" data-action="claim-event" ${p<t||state.event.claimed?"disabled":""}>${state.event.claimed?"Получено":"Забрать награду"}</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Сезонная операция</div><h2>Возвращение к источнику</h2><p class="subtle">Выполняйте этапы кампании, собирайте припасы и пополняйте архив находок.</p><div class="mission-list">${DATA.seasonGoals.map(g=>{const done=state.campaign.wins>=g.target,claimed=state.season.claimed.includes(g.id);return `<article class="mission"><div class="mission-head"><div class="mission-name">${g.target} побед в кампании</div><div class="mission-reward">${Object.entries(g.reward).map(([k,v])=>v+" "+({coins:"жет.",scrap:"дет.",alloy:"спл."}[k])).join(" · ")}</div></div><div class="mission-progress"><div class="progress-track"><span style="width:${Math.min(100,Math.round(state.campaign.wins/g.target*100))}%"></span></div><small>${Math.min(g.target,state.campaign.wins)}/${g.target}</small></div><button class="btn btn-small ${done&&!claimed?"btn-primary":"btn-secondary"}" data-action="claim-season" data-id="${g.id}" ${!done||claimed?"disabled":""}>${claimed?"Получено":"Забрать"}</button></article>`;}).join("")}</div><div class="hero-stats"><div class="hero-stat"><strong>${state.collection.blueprints}</strong><span>чертежей</span></div><div class="hero-stat"><strong>${state.collection.artifacts}</strong><span>артефактов</span></div><div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед</span></div></div></section></main>`;}
   function claimEvent(){ensureEventWeek();if(state.event.bossDamage<1200||state.event.claimed)return;state.resources.coins+=120;state.resources.alloy+=70;state.collection.artifacts+=2;state.event.claimed=true;saveGame(true);render();showToast("Еженедельная награда получена!");}
   function claimSeason(id){const g=DATA.seasonGoals.find(x=>x.id===id);if(!g||state.campaign.wins<g.target||state.season.claimed.includes(id))return;Object.entries(g.reward).forEach(([k,v])=>state.resources[k]+=v);state.season.claimed.push(id);saveGame(true);render();showToast("Этап сезонной операции завершён!");}
@@ -1450,8 +1506,10 @@
       case "leave-battle": leaveBattle(); break;
       case "hero-skill": useHeroSkill(); break;
       case "hero-upgrade": upgradeHero(actionNode.dataset.id); break;
-      case "buy-equipment": buyEquipment(actionNode.dataset.id); break;
+      case "start-craft": startCraft(actionNode.dataset.id); break;
+      case "collect-craft": collectCraft(); break;
       case "equip-equipment": equipEquipment(actionNode.dataset.id); break;
+      case "start-expedition": startExpedition(actionNode.dataset.id); break;
       case "claim-expedition": claimExpedition(actionNode.dataset.id); break;
       case "claim-event": claimEvent(); break;
       case "claim-season": claimSeason(actionNode.dataset.id); break;
