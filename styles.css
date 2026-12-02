@@ -252,3 +252,5 @@ button:disabled{cursor:not-allowed;opacity:.46}
 
 .enemy-avatar.enemy-hit{animation:enemyImpact .3s ease-out}
 @keyframes enemyImpact{0%{transform:translateX(0) scale(1);filter:brightness(1)}25%{transform:translateX(-4px) scale(1.08);filter:brightness(1.9) saturate(1.5)}55%{transform:translateX(3px) scale(.98)}100%{transform:translateX(0) scale(1);filter:brightness(1)}}
+
+.modal{position:relative}.modal-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border:1px solid rgba(255,255,255,.13);border-radius:50%;background:rgba(255,255,255,.07);color:#fff;font-size:24px;line-height:1;cursor:pointer;z-index:2}.resource-hint{margin-top:2px;color:var(--muted);font-size:8px;white-space:nowrap}
