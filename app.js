@@ -898,7 +898,7 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = 1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0);
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня");
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
@@ -907,7 +907,7 @@
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
       const heroMultiplier = state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1;
       const weaponMultiplier = equippedBonus("Оружие");
-      const specialDamage = triggered.size * 22;
+      const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
       const damage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier));
       battle.hp = Math.max(0, battle.hp - damage);
@@ -1287,6 +1287,14 @@
     if (healthText) healthText.textContent = fmt(battle.hp) + " / " + fmt(battle.maxHp) + " прочности";
     const phase = $("#battle-phase");
     if (phase) phase.textContent = battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ";
+    const enemyAvatar = $(".battle-objective .enemy-avatar");
+    if (enemyAvatar && battle.hitFlash) {
+      enemyAvatar.classList.remove("enemy-hit");
+      void enemyAvatar.offsetWidth;
+      enemyAvatar.classList.add("enemy-hit");
+      battle.hitFlash = false;
+      setTimeout(() => enemyAvatar.classList.remove("enemy-hit"), 320);
+    }
     const chain = $("#battle-chain-depth");
     if (chain) chain.textContent = "×" + Math.max(0, number(battle.chainDepth));
     const skill = $("#battle-skill");
@@ -1332,7 +1340,7 @@
 
   function currentWeekKey(){const d=new Date(),y=new Date(d.getFullYear(),0,1);return d.getFullYear()+"-W"+Math.ceil((((d-y)/86400000)+y.getDay()+1)/7);}
   function ensureEventWeek(){const k=currentWeekKey();if(state.event.week!==k)state.event={week:k,bossDamage:0,claimed:false};}
-  function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x&&slot==="Оружие"?1+x.bonus:1;}
+  function equippedBonus(slot){const x=DATA.equipment.find(i=>i.id===state.armory.equipped[slot]);return x?1+x.bonus:1;}
   function renderExpeditions(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">За пределами периметра</div><h1>Карта экспедиций</h1></div></div><section class="expedition-map">${DATA.expeditions.map((x,i)=>{const open=state.campaign.unlocked>=x.requirement,done=state.expeditions.claimed.includes(x.id);return `<article class="expedition-node ${open?"open":"locked"}"><div class="expedition-icon">${["⌖","▤","✚","ϟ","☣"][i]}</div><div class="expedition-copy"><strong>${x.name}</strong><span>${x.danger} опасность · сектор ${x.requirement}+</span><p>${x.description}</p><small>${Object.entries(x.reward).map(([k,v])=>v+" "+({scrap:"дет.",food:"пров.",alloy:"спл.",coins:"жет."}[k])).join(" · ")}</small></div><button class="btn btn-small ${done?"btn-secondary":"btn-primary"}" data-action="claim-expedition" data-id="${x.id}" ${!open||done?"disabled":""}>${done?"Пройдено":open?"Отправиться":"Закрыто"}</button></article>`;}).join("")}</section></main>`;}
   function claimExpedition(id){const x=DATA.expeditions.find(i=>i.id===id);if(!x||state.expeditions.claimed.includes(id)||state.campaign.unlocked<x.requirement)return;Object.entries(x.reward).forEach(([k,v])=>state.resources[k]+=v);state.expeditions.claimed.push(id);if(id==="nest")state.collection.artifacts+=2;saveGame(true);render();showToast("Экспедиция завершена. Припасы доставлены!");}
   function renderArmory(){return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Оснащение отряда</div><h1>Арсенал</h1></div></div><section class="panel panel-pad"><div class="eyebrow">Экипировано</div><div class="equipped-list">${["Оружие","Броня","Модуль"].map(s=>{const x=DATA.equipment.find(i=>i.id===state.armory.equipped[s]);return `<div><span>${s}</span><strong>${x?x.name:"Пусто"}</strong></div>`;}).join("")}</div></section><section class="equipment-grid">${DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),eq=state.armory.equipped[x.slot]===x.id;return `<article class="equipment-card"><div class="equipment-icon">${x.icon}</div><span class="rarity">${x.rarity}</span><strong>${x.name}</strong><small>${x.slot} · ${x.description}</small><div class="building-cost">${own?"В коллекции":costMarkup(x.cost)}</div><button class="btn btn-small ${eq?"btn-secondary":"btn-primary"}" data-action="${own?"equip-equipment":"buy-equipment"}" data-id="${x.id}" ${eq||(!own&&!canAfford(x.cost))?"disabled":""}>${eq?"Экипировано":own?"Надеть":"Создать"}</button></article>`;}).join("")}</section></main>`;}
