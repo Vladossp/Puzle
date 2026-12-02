@@ -738,28 +738,31 @@
     render();
   }
 
-  function renderBattle() {
-    if (!battle) return "";
-    const hpPercent = clamp(Math.round(battle.hp / battle.maxHp * 100), 0, 100);
-    const currentHero = hero();
-    const skill = heroSkill(currentHero.id);
-    const skillLabel = currentHero.id === "rhea" ? "Прицельный удар" : currentHero.id === "mika" ? "Полевой разбор" : "Тактическая передышка";
-    const boardMarkup = battle.board.map((row, r) => row.map((type, c) => {
+  function renderBattleBoardMarkup() {
+    return battle.board.map((row, r) => row.map((type, c) => {
       const data = DATA.tiles[type];
       const isSelected = battle.selected && battle.selected[0] === r && battle.selected[1] === c;
       const special = battle.specials && battle.specials[r] && battle.specials[r][c];
       const clearing = battle.clearing && battle.clearing.includes(r + "," + c);
       return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""} ${special ? "tile-special tile-special-" + special : ""} ${clearing ? "tile-clearing" : ""}" data-cell data-type="${type}" data-special="${special || ""}" data-row="${r}" data-col="${c}" aria-label="${data.name}${special ? ", " + specialLabel(special) : ""}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span>${special ? `<span class="special-mark" aria-hidden="true">${specialIcon(special)}</span>` : ""}</button>`;
     }).join("")).join("");
+  }
+
+  function renderBattle() {
+    if (!battle) return "";
+    const hpPercent = clamp(Math.round(battle.hp / battle.maxHp * 100), 0, 100);
+    const currentHero = hero();
+    const skillLabel = currentHero.id === "rhea" ? "Прицельный удар" : currentHero.id === "mika" ? "Полевой разбор" : "Тактическая передышка";
+    const phaseLabel = battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ";
     return `
       <main class="screen battle-screen">
-        <div class="battle-top"><button class="battle-back" data-action="leave-battle">← Выйти из боя</button><div class="battle-count">ХОДЫ: ${battle.moves}</div></div>
+        <div class="battle-top"><button class="battle-back" data-action="leave-battle">← Выйти из боя</button><div class="battle-count" id="battle-moves">ХОДЫ: ${battle.moves}</div></div>
         <section class="battle-objective">
-          <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow">${battle.arcade ? "АРКАДА · ВОЛНА " + battle.level : "Противник · рейд " + battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span style="width:${hpPercent}%"></span></div><div class="subtle">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
-          <span class="level-pill">${battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ"}</span>
+          <div class="enemy-row"><div class="enemy-avatar">${battle.enemyIcon}</div><div><div class="eyebrow" id="battle-enemy-label">${battle.arcade ? "АРКАДА · ВОЛНА " + battle.level : "Противник · рейд " + battle.level}</div><strong style="font-size:12px">${battle.enemy}</strong><div class="healthbar"><span id="battle-health-bar" style="width:${hpPercent}%"></span></div><div class="subtle" id="battle-health-text">${fmt(battle.hp)} / ${fmt(battle.maxHp)} прочности</div></div></div>
+          <span class="level-pill" id="battle-phase">${phaseLabel}</span>
         </section>
-        <div class="board-wrap"><div class="board" aria-label="Игровое поле">${boardMarkup}</div>
-          <div class="battle-combo"><span>Цепочка совпадений: <strong>×${Math.max(0, number(battle.chainDepth))}</strong></span><span>Особые фишки: ↔ линия · ↕ колонна · ✹ бомба · ✦ импульс</span></div>
+        <div class="board-wrap"><div class="board" id="battle-board" aria-label="Игровое поле">${renderBattleBoardMarkup()}</div>
+          <div class="battle-combo"><span>Цепочка совпадений: <strong id="battle-chain-depth">×${Math.max(0, number(battle.chainDepth))}</strong></span><span>Особые фишки: ↔ линия · ↕ колонна · ✹ бомба · ✦ импульс</span></div>
           <div class="board-legend">
             <span class="legend-item"><i class="legend-dot" style="--dot:#bd7b68"></i> Урон</span>
             <span class="legend-item"><i class="legend-dot" style="--dot:#8ca99a"></i> Детали</span>
@@ -769,12 +772,13 @@
           </div>
         </div>
         <div class="battle-controls">
-          <button class="btn btn-secondary" data-action="hero-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
+          <button class="btn btn-secondary" data-action="hero-skill" id="battle-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
           <button class="btn btn-ghost" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Поставка</button>
         </div>
         <p class="battle-tip">Свайпайте соседние фишки или нажимайте по очереди. Четыре в ряд создают заряд, пять — импульс, а T- и L-комбинации создают бомбу. Активированная особая фишка очищает большую область.</p>
       </main>`;
   }
+
 
   function heroSkill(heroId) {
     const level = heroLevel();
@@ -876,7 +880,7 @@
 
       battle.clearing = Array.from(clearSet);
       battle.chainDepth = cascades + 1;
-      render();
+      updateBattleFrame(false);
       await wait(135);
       if (!battle) return totalCleared;
 
@@ -935,8 +939,7 @@
       }
 
       battle.clearing = [];
-      battle.animateNextRender = true;
-      render();
+      updateBattleFrame(true);
       await wait(245);
     }
 
@@ -944,14 +947,13 @@
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
       showToast("Поле перестроено: доступных комбинаций больше не было.");
-      battle.animateNextRender = true;
-      render();
+      updateBattleFrame(true);
     }
     if (battle && cascades >= MAX_CASCADES && scanMatches(battle.board).matches.size) {
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
-      battle.animateNextRender = true;
       showToast("Цепочка стабилизирована после предельного числа каскадов.");
+      updateBattleFrame(true);
     }
     if (battle && cascades >= 2) updateQuest("combo", 1);
     return totalCleared;
@@ -961,18 +963,18 @@
     if (!battle || battle.resolving || row < 0 || col < 0 || row >= BOARD_SIZE || col >= BOARD_SIZE) return;
     if (!battle.selected) {
       battle.selected = [row, col];
-      render();
+      updateBattleSelection();
       return;
     }
     const [oldRow, oldCol] = battle.selected;
     if (oldRow === row && oldCol === col) {
       battle.selected = null;
-      render();
+      updateBattleSelection();
       return;
     }
     if (Math.abs(oldRow - row) + Math.abs(oldCol - col) !== 1) {
       battle.selected = [row, col];
-      render();
+      updateBattleSelection();
       return;
     }
 
@@ -995,7 +997,7 @@
       battle.specials[oldRow][oldCol] = oldSpecial;
       battle.specials[row][col] = newSpecial;
       battle.selected = [row, col];
-      render();
+      updateBattleSelection();
       showToast("Такой ход не создаёт комбинацию.");
       return;
     }
@@ -1011,14 +1013,14 @@
       battle.resolving = false;
       battle.clearing = [];
       saveGame(true);
-      render();
+      updateBattleFrame(false);
     } catch (error) {
       console.error("Could not resolve the board move", error);
       if (battle) {
         battle.resolving = false;
         battle.clearing = [];
         saveGame(true);
-        render();
+        updateBattleFrame(false);
       }
       showToast("Не удалось завершить ход. Поле сохранено.");
     }
@@ -1227,8 +1229,17 @@
     toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
   }
 
-  function animateBoardTransitions(app, previousCells) {
-    const nextCells = Array.from(app.querySelectorAll(".board .tile"));
+  function captureBoardCells(board) {
+    return Array.from(board.querySelectorAll(".tile")).map((node) => ({
+      node,
+      col: number(node.dataset.col),
+      type: node.dataset.type,
+      rect: node.getBoundingClientRect()
+    }));
+  }
+
+  function animateBoardTransitions(board, previousCells) {
+    const nextCells = Array.from(board.querySelectorAll(".tile"));
     const used = new Set();
     nextCells.forEach((node) => {
       const col = number(node.dataset.col);
@@ -1258,6 +1269,58 @@
     });
   }
 
+  function updateBattleHud() {
+    if (!battle) return;
+    const moves = $("#battle-moves");
+    if (moves) moves.textContent = "ХОДЫ: " + battle.moves;
+    const health = $("#battle-health-bar");
+    if (health) health.style.width = clamp(Math.round(battle.hp / battle.maxHp * 100), 0, 100) + "%";
+    const healthText = $("#battle-health-text");
+    if (healthText) healthText.textContent = fmt(battle.hp) + " / " + fmt(battle.maxHp) + " прочности";
+    const phase = $("#battle-phase");
+    if (phase) phase.textContent = battle.level % 5 === 0 ? (battle.bossPhaseTriggered ? "БОСС · ЯРОСТЬ" : "БОСС") : "ЦЕЛЬ";
+    const chain = $("#battle-chain-depth");
+    if (chain) chain.textContent = "×" + Math.max(0, number(battle.chainDepth));
+    const skill = $("#battle-skill");
+    if (skill) {
+      skill.disabled = !!battle.skillUsed || !!battle.resolving;
+      if (battle.skillUsed) skill.textContent = "Навык применён";
+    }
+    const headerValues = {
+      energy: fmt(state.energy.value) + " / " + fmt(energyCap()),
+      scrap: fmt(state.resources.scrap),
+      food: fmt(state.resources.food),
+      alloy: fmt(state.resources.alloy),
+      coins: fmt(state.resources.coins)
+    };
+    Object.keys(headerValues).forEach((key) => {
+      const value = $(".resource." + key + " .resource-value");
+      if (value) value.textContent = headerValues[key];
+    });
+  }
+
+  function updateBattleFrame(animate = false) {
+    if (!battle) return;
+    const board = $("#battle-board");
+    if (!board) return;
+    const previousCells = animate ? captureBoardCells(board) : [];
+    board.innerHTML = renderBattleBoardMarkup();
+    if (animate) animateBoardTransitions(board, previousCells);
+    updateBattleHud();
+  }
+
+  function updateBattleSelection() {
+    if (!battle) return;
+    const selected = battle.selected;
+    document.querySelectorAll("#battle-board .tile").forEach((node) => {
+      const isSelected = selected &&
+        number(node.dataset.row) === selected[0] &&
+        number(node.dataset.col) === selected[1];
+      node.classList.toggle("selected", !!isSelected);
+    });
+  }
+
+
   function render() {
     if (!state) return;
     syncEnergy();
@@ -1265,11 +1328,7 @@
     if (produced) saveGame();
     const app = $("#app");
     if (battle) {
-      const shouldAnimate = !!battle.animateNextRender;
-      const previousCells = shouldAnimate ? Array.from(app.querySelectorAll(".board .tile")).map((node) => ({ node, col: number(node.dataset.col), type: node.dataset.type, rect: node.getBoundingClientRect() })) : [];
-      battle.animateNextRender = false;
       app.innerHTML = renderHeader() + renderBattle();
-      if (shouldAnimate) animateBoardTransitions(app, previousCells);
       return;
     }
     let body = "";
