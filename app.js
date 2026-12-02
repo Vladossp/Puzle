@@ -1412,6 +1412,12 @@
     state.armory.owned.push(x.id); state.armory.crafting=null; saveGame(true); render(); showToast(x.name+' готово. Теперь его можно экипировать.');
   }
 
+  function equipEquipment(id) {
+    const x=DATA.equipment.find(item=>item.id===id);
+    if(!x||!state.armory.owned.includes(id)) return;
+    state.armory.equipped[x.slot]=id; saveGame(true); render(); showToast('Снаряжение обновлено.');
+  }
+
   function renderEvents(){ensureEventWeek();const t=1200,p=Math.min(t,state.event.bossDamage);return `<main class="screen"><div class="section-head"><div><div class="eyebrow">Ограниченные операции</div><h1>События</h1></div><div class="level-pill">НЕДЕЛЯ</div></div><section class="event-boss"><div class="boss-art">☣</div><div class="eyebrow">ЕЖЕНЕДЕЛЬНЫЙ БОСС</div><h2>Титан заражённых</h2><p>Наносите урон в рейдах. Вклад обновляется каждую неделю.</p><div class="mission-progress"><div class="progress-track"><span style="width:${Math.round(p/t*100)}%"></span></div><small>${fmt(p)} / ${fmt(t)}</small></div><div class="building-cost">Награда: 120 жетонов · 70 сплава · 2 артефакта</div><button class="btn btn-primary btn-block" data-action="claim-event" ${p<t||state.event.claimed?"disabled":""}>${state.event.claimed?"Получено":"Забрать награду"}</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">Сезонная операция</div><h2>Возвращение к источнику</h2><p class="subtle">Выполняйте этапы кампании, собирайте припасы и пополняйте архив находок.</p><div class="mission-list">${DATA.seasonGoals.map(g=>{const done=state.campaign.wins>=g.target,claimed=state.season.claimed.includes(g.id);return `<article class="mission"><div class="mission-head"><div class="mission-name">${g.target} побед в кампании</div><div class="mission-reward">${Object.entries(g.reward).map(([k,v])=>v+" "+({coins:"жет.",scrap:"дет.",alloy:"спл."}[k])).join(" · ")}</div></div><div class="mission-progress"><div class="progress-track"><span style="width:${Math.min(100,Math.round(state.campaign.wins/g.target*100))}%"></span></div><small>${Math.min(g.target,state.campaign.wins)}/${g.target}</small></div><button class="btn btn-small ${done&&!claimed?"btn-primary":"btn-secondary"}" data-action="claim-season" data-id="${g.id}" ${!done||claimed?"disabled":""}>${claimed?"Получено":"Забрать"}</button></article>`;}).join("")}</div><div class="hero-stats"><div class="hero-stat"><strong>${state.collection.blueprints}</strong><span>чертежей</span></div><div class="hero-stat"><strong>${state.collection.artifacts}</strong><span>артефактов</span></div><div class="hero-stat"><strong>${state.campaign.wins}</strong><span>побед</span></div></div></section></main>`;}
   function claimEvent(){ensureEventWeek();if(state.event.bossDamage<1200||state.event.claimed)return;state.resources.coins+=120;state.resources.alloy+=70;state.collection.artifacts+=2;state.event.claimed=true;saveGame(true);render();showToast("Еженедельная награда получена!");}
   function claimSeason(id){const g=DATA.seasonGoals.find(x=>x.id===id);if(!g||state.campaign.wins<g.target||state.season.claimed.includes(id))return;Object.entries(g.reward).forEach(([k,v])=>state.resources[k]+=v);state.season.claimed.push(id);saveGame(true);render();showToast("Этап сезонной операции завершён!");}
@@ -1568,7 +1574,7 @@
       const before = state.energy.value;
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced) {
+      if (before !== state.energy.value || produced || (!battle && state.energy.value < energyCap())) {
         saveGame();
         if (!battle) render();
       }
