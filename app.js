@@ -715,7 +715,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" ? state.heroSkills.sana : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -748,7 +748,7 @@
       rewardMultiplier: modifier.reward,
       hp: modifiedHp,
       maxHp: modifiedHp,
-      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" ? state.heroSkills.sana : 0)),
+      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0)),
       board: createPlayableBoard(),
       specials: createSpecialGrid(),
       selected: null,
@@ -917,14 +917,15 @@
       const cleared = clearSet.size;
       totalCleared += cleared;
       const depotMultiplier = 1 + (state.buildings.depot - 1) * 0.07;
-      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" ? (state.heroSkills.mika || 0) * 0.04 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
+      const lootMultiplier = (1 + (state.activeHero === "mika" ? 0.15 + (heroLevel() - 1) * 0.025 : 0)) * equippedBonus("Броня") * residentMultiplier("depot") * (1 + (state.activeHero === "mika" && state.heroSkills.mika >= 1 ? 0.04 : 0)) * (1 + (state.activeHero === "sana" && state.heroSkills.sana >= 2 ? 0.05 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
       const baseDamage = cleared * 3;
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
-      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + (state.activeHero === "rhea" ? (state.heroSkills.rhea || 0) * 0.03 : 0)) * (1 + (state.prestige.level || 0) * 0.02);
+      const skillDamage = state.activeHero === "rhea" ? ((state.heroSkills.rhea >= 1 ? 0.03 : 0) + (state.heroSkills.rhea >= 2 && battle.level % 5 === 0 ? 0.05 : 0)) : (state.activeHero === "sana" && state.heroSkills.sana >= 3 ? 0.03 : 0);
+      const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + skillDamage) * (1 + (state.prestige.level || 0) * 0.02);
       const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
@@ -1182,7 +1183,7 @@
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
     state.resources.alloy += reward.alloy;
-    state.resources.coins += reward.coins;
+    state.resources.coins += Math.floor(reward.coins * (state.activeHero === "mika" && state.heroSkills.mika >= 2 ? 1.05 : 1));
     state.campaign.wins += 1;
     state.globalOperation.progress += 80;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
@@ -1381,7 +1382,7 @@
   function claimExpedition(id) {
     const item = DATA.expeditions.find(x => x.id === id), active = state.expeditions.active;
     if (!item || !active || active.id !== id || Date.now() < active.endsAt || state.expeditions.claimed.includes(id)) return;
-    Object.entries(item.reward).forEach(([key,value]) => { state.resources[key] += value; });
+    Object.entries(item.reward).forEach(([key,value]) => { state.resources[key] += Math.floor(value * (state.activeHero === "mika" && state.heroSkills.mika >= 3 ? 1.1 : 1)); });
     state.collection.blueprints += number(item.blueprints); state.collection.artifacts += number(item.artifacts);
     state.expeditions.claimed.push(id); state.expeditions.active = null;
     saveGame(true); render(); showToast('Экспедиция завершена: добыча доставлена.');
@@ -1535,6 +1536,7 @@
     saveGame(true); render(); showToast(choice.text);
   }
   function upgradeHeroSkill(id) {
+    if (!state.heroes[id] || !state.heroes[id].unlocked) return showToast("Сначала откройте этого героя.");
     const level = number(state.heroSkills[id]);
     if (level >= 3) return;
     const cost = { coins: 90 + level * 110, alloy: 12 + level * 8 };
@@ -1795,7 +1797,7 @@
       const before = state.energy.value;
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active))) {
+      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active || (activeTab === "command" && !state.radio.active && Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000)))) {
         saveGame();
         if (!battle) render();
       }
