@@ -60,7 +60,10 @@ assert.ok(app.includes("createPlayableBoard()"), "battle board must be guarantee
 assert.ok(app.includes("function createSpecialGrid()"), "each battle needs a special tile grid");
 assert.ok(app.includes("function blastCells(type, row, col)"), "special tile blast rules must exist");
 assert.ok(app.includes("async function resolveMatches(forcedSpecials = [])"), "matches must resolve in animated stages");
+assert.ok(app.includes("function updateBattleFrame(animate = false)"), "cascade frames must update the board without replacing the full screen");
+assert.ok(app.includes("const starBonus = improvedStars ? (stars - previousStars) * 10 : 0;"), "star improvement rewards must be incremental");
 assert.ok(app.includes("battle.specials[oldRow][oldCol] = newSpecial"), "special tiles must move with their tile");
+assert.ok(!app.slice(app.indexOf("async function resolveMatches"), app.indexOf("async function tapTile")).includes("render()"), "cascade processing must not rebuild the full screen");
 assert.ok(app.includes("battle.bossPhaseTriggered"), "boss second phase must be tracked");
 assert.ok(app.includes("state.campaign.stars[level]"), "campaign star scores must be persisted");
 assert.ok(app.includes("createDailyState()"), "daily tasks must reset from the configured mission list");
