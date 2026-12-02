@@ -25,15 +25,15 @@ window.GAME_DATA = {
     energy: { name: "Энергоячейки", icon: "🔋", css: "energy", reward: "energy" }
   },
   buildings: [
-    { id: "hq", name: "Штаб", icon: "⌂", description: "Укрепляет командование и увеличивает максимальный запас энергии.", baseCost: { scrap: 95, food: 55, alloy: 22 }, costScale: 1.58 },
+    { id: "hq", name: "Штаб", icon: "⌂", description: "Укрепляет командование: расширяет запас энергии и повышает урон отряда на 6% за уровень.", baseCost: { scrap: 95, food: 55, alloy: 22 }, costScale: 1.58 },
     { id: "workshop", name: "Мастерская", icon: "⚒", description: "Совершенствует снаряжение и повышает урон боеприпасов.", baseCost: { scrap: 75, food: 35, alloy: 27 }, costScale: 1.53 },
     { id: "hydro", name: "Гидропоника", icon: "♧", description: "Производит провизию даже пока тебя нет в игре.", baseCost: { scrap: 65, food: 45, alloy: 18 }, costScale: 1.5 },
-    { id: "depot", name: "Склад", icon: "▣", description: "Помогает эффективнее разбирать и хранить найденные материалы.", baseCost: { scrap: 85, food: 40, alloy: 24 }, costScale: 1.55 }
+    { id: "depot", name: "Склад", icon: "▣", description: "Увеличивает количество материалов, получаемых за совпадения, на 7% за уровень.", baseCost: { scrap: 85, food: 40, alloy: 24 }, costScale: 1.55 }
   ],
   heroes: [
-    { id: "rhea", name: "Рея", role: "Штурмовик", icon: "🛡️", rarity: "ЭПИЧЕСКИЙ БОЕЦ", passive: "Наносит на 12% больше урона. Навык: прицельный удар.", unlockCost: 0 },
-    { id: "mika", name: "Мика", role: "Собиратель", icon: "🧰", rarity: "РЕДКИЙ БОЕЦ", passive: "Получает на 15% больше ресурсов. Навык: полевой разбор.", unlockCost: 320 },
-    { id: "sana", name: "Сана", role: "Медик", icon: "🩺", rarity: "РЕДКИЙ БОЕЦ", passive: "Помогает отряду сохранять силы. Навык: +3 хода в бою.", unlockCost: 420 }
+    { id: "rhea", name: "Рея", role: "Штурмовик", icon: "🛡️", rarity: "ЭПИЧЕСКИЙ БОЕЦ", passive: "Наносит на 12% больше урона, бонус растёт с уровнем. Навык: прицельный удар.", unlockCost: 0 },
+    { id: "mika", name: "Мика", role: "Собиратель", icon: "🧰", rarity: "РЕДКИЙ БОЕЦ", passive: "Получает на 15% больше ресурсов, бонус растёт с уровнем. Навык: полевой разбор.", unlockCost: 320 },
+    { id: "sana", name: "Сана", role: "Медик", icon: "🩺", rarity: "РЕДКИЙ БОЕЦ", passive: "Продлевает вылазку. Навык: +3 хода, бонус растёт с уровнем.", unlockCost: 420 }
   ],
   enemies: [
     { name: "Заражённый бродяга", subtitle: "Медленный, но упорный противник", icon: "🧟" },
