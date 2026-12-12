@@ -225,6 +225,9 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .battle-combo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;color:var(--muted);font-size:8px}
 .battle-combo strong{color:var(--lime);font-size:10px}
 .special-mark{position:absolute;z-index:3;right:3px;top:2px;min-width:16px;height:16px;display:grid;place-items:center;padding:0 2px;border-radius:6px;background:rgba(15,25,24,.75);border:1px solid rgba(255,255,255,.25);color:#fff4bf;font-size:12px;font-weight:950;line-height:1}
+.lock-mark{position:absolute;z-index:3;left:3px;top:2px;font-size:11px;line-height:1;opacity:.95}
+.tile.locked{border-color:rgba(223,129,117,.45);filter:saturate(.72)}
+.tile.locked .tile-icon{opacity:.55}
 .tile-special{border:2px solid rgba(255,239,166,.9);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 0 12px rgba(238,196,111,.25)}
 .tile-special-row,.tile-special-column{background-image:linear-gradient(145deg,rgba(236,205,120,.35),transparent 65%)}
 .tile-special-bomb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 0 14px rgba(236,129,100,.42)}

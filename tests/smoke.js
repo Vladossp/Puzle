@@ -81,6 +81,8 @@ assert.ok(app.includes("clear-particle"), "match clear particles must exist");
 assert.ok(app.includes("battle.frenzy"), "combo fury meter must exist");
 assert.ok(app.includes("buy-booster"), "raid boosters must be purchasable with coins");
 assert.ok(app.includes('selectedBooster === "bomb"'), "booster must be applied to the next raid");
+assert.ok(app.includes("createLocks"), "locked obstacle cells must exist");
+assert.ok(app.includes("isLocked"), "locked cells must be protected from swaps");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");

@@ -75,6 +75,25 @@
     return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
   }
 
+  function createLocks(level) {
+    const grid = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
+    if (!level) return grid;
+    const base = level >= 6 ? Math.min(5, Math.ceil((level - 5) / 5)) : 0;
+    const bossBonus = level % 5 === 0 ? 2 : 0;
+    let placed = 0;
+    const target = Math.min(8, base + bossBonus);
+    while (placed < target) {
+      const r = Math.floor(Math.random() * BOARD_SIZE);
+      const c = Math.floor(Math.random() * BOARD_SIZE);
+      if (!grid[r][c]) { grid[r][c] = true; placed += 1; }
+    }
+    return grid;
+  }
+
+  function isLocked(r, c) {
+    return !!(battle && battle.locks && battle.locks[r] && battle.locks[r][c]);
+  }
+
   function wait(milliseconds) {
     return new Promise((resolve) => setTimeout(resolve, milliseconds));
   }
@@ -926,17 +945,17 @@
     return { matches, lines };
   }
 
-  function hasAnyMove(board, specials = null) {
+  function hasAnyMove(board, specials = null, locks = null) {
     for (let r = 0; r < BOARD_SIZE; r += 1) {
       for (let c = 0; c < BOARD_SIZE; c += 1) {
-        if (c + 1 < BOARD_SIZE) {
+        if (c + 1 < BOARD_SIZE && !(locks && (locks[r][c] || locks[r][c + 1]))) {
           if (specials && (specials[r][c] || specials[r][c + 1])) return true;
           [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
           const found = scanMatches(board).matches.size > 0;
           [board[r][c], board[r][c + 1]] = [board[r][c + 1], board[r][c]];
           if (found) return true;
         }
-        if (r + 1 < BOARD_SIZE) {
+        if (r + 1 < BOARD_SIZE && !(locks && (locks[r][c] || locks[r + 1][c]))) {
           if (specials && (specials[r][c] || specials[r + 1][c])) return true;
           [board[r][c], board[r + 1][c]] = [board[r + 1][c], board[r][c]];
           const found = scanMatches(board).matches.size > 0;
@@ -954,7 +973,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -982,6 +1001,7 @@
     const modifiedHp = Math.floor(enemyHP(level) * modifier.hp);
     const board = createPlayableBoard();
     const specials = createSpecialGrid();
+    const locks = createLocks(level);
     if (selectedBooster === "bomb") {
       specials[Math.floor(Math.random() * BOARD_SIZE)][Math.floor(Math.random() * BOARD_SIZE)] = "bomb";
       selectedBooster = null;
@@ -997,6 +1017,7 @@
       moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0)),
       board,
       specials,
+      locks,
       selected: null,
       resolving: false,
       skillUsed: false,
@@ -1014,8 +1035,9 @@
       const data = DATA.tiles[type];
       const isSelected = battle.selected && battle.selected[0] === r && battle.selected[1] === c;
       const special = battle.specials && battle.specials[r] && battle.specials[r][c];
+      const locked = battle.locks && battle.locks[r] && battle.locks[r][c];
       const clearing = battle.clearing && battle.clearing.includes(r + "," + c);
-      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""} ${special ? "tile-special tile-special-" + special : ""} ${clearing ? "tile-clearing" : ""}" data-cell data-type="${type}" data-special="${special || ""}" data-row="${r}" data-col="${c}" aria-label="${data.name}${special ? ", " + specialLabel(special) : ""}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span>${special ? `<span class="special-mark" aria-hidden="true">${specialIcon(special)}</span>` : ""}</button>`;
+      return `<button class="tile tile-${data.css} ${isSelected ? "selected" : ""} ${special ? "tile-special tile-special-" + special : ""} ${locked ? "locked" : ""} ${clearing ? "tile-clearing" : ""}" data-cell data-type="${type}" data-special="${special || ""}" data-row="${r}" data-col="${c}" aria-label="${data.name}${locked ? ", заблокировано" : ""}${special ? ", " + specialLabel(special) : ""}, ряд ${r + 1}, колонка ${c + 1}"><span class="tile-icon">${data.icon}</span>${locked ? `<span class="lock-mark" aria-hidden="true">🔒</span>` : ""}${special ? `<span class="special-mark" aria-hidden="true">${specialIcon(special)}</span>` : ""}</button>`;
     }).join("")).join("");
   }
 
@@ -1201,16 +1223,18 @@
         const [r, c] = key.split(",").map(Number);
         battle.board[r][c] = null;
         battle.specials[r][c] = null;
+        battle.locks[r][c] = false;
       });
       for (let c = 0; c < BOARD_SIZE; c += 1) {
         const remaining = [];
         for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
-          if (battle.board[r][c]) remaining.push({ type: battle.board[r][c], special: battle.specials[r][c] || null });
+          if (battle.board[r][c]) remaining.push({ type: battle.board[r][c], special: battle.specials[r][c] || null, lock: !!(battle.locks && battle.locks[r][c]) });
         }
         for (let r = BOARD_SIZE - 1; r >= 0; r -= 1) {
           const tile = remaining[BOARD_SIZE - 1 - r];
           battle.board[r][c] = tile ? tile.type : createTile();
           battle.specials[r][c] = tile ? tile.special : null;
+          battle.locks[r][c] = tile ? !!tile.lock : false;
         }
       }
 
@@ -1237,15 +1261,17 @@
         showToast("Режим ярости: двойной урон в течение 3 ходов!");
       }
     }
-    if (battle && battle.hp > 0 && !hasAnyMove(battle.board, battle.specials)) {
+    if (battle && battle.hp > 0 && !hasAnyMove(battle.board, battle.specials, battle.locks)) {
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
+      battle.locks = createLocks(battle.level);
       showToast("Поле перестроено: доступных комбинаций больше не было.");
       updateBattleFrame(true);
     }
     if (battle && cascades >= MAX_CASCADES && scanMatches(battle.board).matches.size) {
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
+      battle.locks = createLocks(battle.level);
       showToast("Цепочка стабилизирована после предельного числа каскадов.");
       updateBattleFrame(true);
     }
@@ -1255,6 +1281,7 @@
 
   async function tapTile(row, col) {
     if (!battle || battle.resolving || row < 0 || col < 0 || row >= BOARD_SIZE || col >= BOARD_SIZE) return;
+    if (isLocked(row, col)) return;
     if (!battle.selected) {
       battle.selected = [row, col];
       updateBattleSelection();
@@ -1455,7 +1482,7 @@
       const next = level + 1;
       const enemy = DATA.enemies[(next - 1) % DATA.enemies.length];
       const hp = enemyHP(next, true);
-      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
+      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
       saveGame(true);
       render();
       showToast("Волна " + level + " пройдена. Следующая сильнее!");
@@ -2126,7 +2153,7 @@
       const vertical = Math.abs(dy) > Math.abs(dx);
       const row = start.row + (vertical ? (dy > 0 ? 1 : -1) : 0);
       const col = start.col + (vertical ? 0 : (dx > 0 ? 1 : -1));
-      if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE) {
+      if (row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE && !isLocked(start.row, start.col) && !isLocked(row, col)) {
         suppressedSwipeClick = { row: start.row, col: start.col, expiresAt: Date.now() + 400 };
         if (event.cancelable) event.preventDefault();
         tapTile(start.row, start.col);
