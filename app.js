@@ -21,7 +21,6 @@
   let selectedLevel = 1;
   let selectedBooster = null;
   let battle = null;
-  let saveTimer = null;
   let toastTimer = null;
   let bridgeInitialized = false;
   let bannerAttempted = false;
@@ -275,20 +274,18 @@
     }
   }
 
-  function saveGame(immediate = false) {
+  function persistCloud() {
+    const bridge = window.vkBridge;
+    if (!bridge || typeof bridge.send !== "function" || !bridgeInitialized) return;
+    bridge.send("VKWebAppStorageSet", { key: SAVE_KEY, value: JSON.stringify(state) })
+      .catch((error) => { console.info("VK cloud save failed; local save is safe.", error); });
+  }
+
+  function saveGame() {
     if (!state) return;
     state.updatedAt = Date.now();
     persistLocal();
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      const bridge = window.vkBridge;
-      if (!bridge || typeof bridge.send !== "function" || !bridgeInitialized) return;
-      try {
-        await bridge.send("VKWebAppStorageSet", { key: SAVE_KEY, value: JSON.stringify(state) });
-      } catch (error) {
-        console.info("VK cloud save failed; local save is safe.", error);
-      }
-    }, immediate ? 0 : 800);
+    persistCloud();
   }
 
   function withTimeout(promise, milliseconds, fallbackValue) {
@@ -1533,6 +1530,9 @@
   function loseBattle() {
     if (!battle) return;
     sfx("lose");
+    battle.resolving = false;
+    battle.clearing = [];
+    battle.selected = null;
     const level = battle.level;
     const wasArcade = !!battle.arcade;
     if (wasArcade) {
@@ -2013,6 +2013,34 @@
     state.collection.artifacts += op.reward.artifacts; state.globalOperation.claimed = true;
     saveGame(true); render(); showToast("Награда операции получена.");
   }
+  function hardReset() {
+    showModal("Сбросить прогресс?", "Будет удалено всё: кампания, ресурсы, герои, здания и настройки. Это действие необратимо.", "⚠",
+      [],
+      [
+        { text: "Отмена", action: "close-modal" },
+        { text: "Да, продолжить", action: "hard-reset-confirm", primary: true }
+      ]);
+  }
+
+  function confirmHardReset() {
+    showModal("Точно удалить всё?", "Прогресс нельзя будет восстановить. Начнётся новое убежище с нуля.", "⚠",
+      [],
+      [
+        { text: "Отмена", action: "close-modal" },
+        { text: "Сбросить всё", action: "hard-reset-final", primary: true }
+      ]);
+  }
+
+  function performHardReset() {
+    state = createDefaultSave();
+    persistLocal();
+    persistCloud();
+    closeModal();
+    activeTab = "base";
+    render();
+    showToast("Прогресс полностью сброшен.");
+  }
+
   function performPrestige() {
     if (!state.campaign.completed || state.buildings.hq < 8 || state.campaign.wins < 45) return showToast("Нужны завершённая кампания, штаб 8 уровня и 45 побед.");
     showModal("Начать новый цикл?", "Сбросятся кампания, уровни зданий, базовые ресурсы, экспедиции и открытие регионов. Герои, навыки, жители, экипировка и коллекция сохранятся. Продолжить?", "↻", [], [
@@ -2099,7 +2127,7 @@
     ensureRadioSignal();ensureCaravanDate();
     const active=state.radio.active,item=active&&DATA.radioSignals.find(x=>x.id===active.id);
     const radioHtml=item?'<h2>'+item.icon+' '+item.title+'</h2><p class="subtle">'+item.text+'</p><div class="mission-list">'+item.choices.map(choice=>{const cost=choice.cost?formatBundle(choice.cost):'Без затрат';return '<article class="mission"><div class="mission-name">'+choice.label+'</div><div class="mission-reward">'+cost+'</div><button class="btn btn-small btn-primary" data-action="radio-choice" data-id="'+choice.id+'" '+(choice.cost&&!canAfford(choice.cost)?'disabled':'')+'>Выбрать</button></article>';}).join('')+'</div>':'<h2>Тишина в эфире</h2><p class="subtle">Следующий сигнал появится через '+Math.max(1,Math.ceil((6*60*60*1000-(Date.now()-state.radio.lastAt))/60000))+' мин.</p>';
-    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">УПРАВЛЕНИЕ И РАЗВИТИЕ</div><h1>Штаб</h1></div><div class="level-pill">КОМАНДОВАНИЕ</div></div>'+renderResidentsSection()+'<section class="panel panel-pad"><div class="eyebrow">РАДИОПЕРЕХВАТ</div>'+radioHtml+'</section>'+renderCaravan()+renderStoryEncounter()+'<section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">ПРЕСТИЖ</div><h2>Новый цикл развития</h2><p class="subtle">После завершения кампании, штаба 8 уровня и 45 побед можно начать заново. Сохраняются герои, навыки, экипировка и редкие находки. Каждый престиж даёт постоянные +2% к урону и добыче.</p><div class="hero-stats"><div class="hero-stat"><strong>'+state.prestige.level+'</strong><span>циклов престижа</span></div><div class="hero-stat"><strong>+'+(state.prestige.level*2)+'%</strong><span>постоянный бонус</span></div><div class="hero-stat"><strong>'+(state.campaign.completed?'Готово':'В процессе')+'</strong><span>кампания</span></div></div><button class="btn btn-primary btn-block" data-action="prestige" '+(!state.campaign.completed||state.buildings.hq<8||state.campaign.wins<45?'disabled':'')+'>Начать новый цикл</button></section></main>';
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">УПРАВЛЕНИЕ И РАЗВИТИЕ</div><h1>Штаб</h1></div><div class="level-pill">КОМАНДОВАНИЕ</div></div>'+renderResidentsSection()+'<section class="panel panel-pad"><div class="eyebrow">РАДИОПЕРЕХВАТ</div>'+radioHtml+'</section>'+renderCaravan()+renderStoryEncounter()+'<section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow">ПРЕСТИЖ</div><h2>Новый цикл развития</h2><p class="subtle">После завершения кампании, штаба 8 уровня и 45 побед можно начать заново. Сохраняются герои, навыки, экипировка и редкие находки. Каждый престиж даёт постоянные +2% к урону и добыче.</p><div class="hero-stats"><div class="hero-stat"><strong>'+state.prestige.level+'</strong><span>циклов престижа</span></div><div class="hero-stat"><strong>+'+(state.prestige.level*2)+'%</strong><span>постоянный бонус</span></div><div class="hero-stat"><strong>'+(state.campaign.completed?'Готово':'В процессе')+'</strong><span>кампания</span></div></div><button class="btn btn-primary btn-block" data-action="prestige" '+(!state.campaign.completed||state.buildings.hq<8||state.campaign.wins<45?'disabled':'')+'>Начать новый цикл</button></section><section class="panel panel-pad" style="margin-top:12px"><div class="eyebrow" style="color:#d98a7a">ОПАСНАЯ ЗОНА</div><h2>Сброс прогресса</h2><p class="subtle">Полностью удалить всё сохранение и начать заново. Действие необратимо.</p><button class="btn btn-secondary btn-block" data-action="hard-reset">Сбросить прогресс</button></section></main>';
   }
 
 
@@ -2234,6 +2262,9 @@
       case "upgrade-skill": upgradeHeroSkill(actionNode.dataset.id); break;
       case "claim-global-operation": claimGlobalOperation(); break;
       case "prestige": performPrestige(); break;
+      case "hard-reset": hardReset(); break;
+      case "hard-reset-confirm": confirmHardReset(); break;
+      case "hard-reset-final": performHardReset(); break;
       case "confirm-prestige": closeModal(); confirmPrestige(); break;
       case "upgrade-equipment": upgradeEquipment(actionNode.dataset.id); break;
       case "dismantle-equipment": dismantleEquipment(actionNode.dataset.id); break;
