@@ -639,7 +639,7 @@
     const afford = canAfford(cost);
     return `
       <article class="building">
-        <div class="building-top"><div class="building-icon">${building.icon}</div><span class="level-pill">УР. ${level}/8</span></div>
+        <div class="building-top"><div class="building-icon"><img src="assets/buildings/${building.id}-${level}.svg" alt="${building.name}, уровень ${level}" loading="lazy" decoding="async" width="40" height="40"></div><span class="level-pill">УР. ${level}/8</span></div>
         <div class="building-name">${building.name}</div>
         <div class="building-desc">${building.description}</div>
         <div class="building-cost">${maxed ? "Максимальный уровень" : "Цена: " + costMarkup(cost)}</div>
@@ -821,7 +821,7 @@
 
   function enemyHP(level, arcade = false) {
     const boss = level % 5 === 0;
-    const base = arcade ? 1200 + (level - 1) * 340 : 3200 + (level - 1) * 560;
+    const base = arcade ? 1200 + (level - 1) * 340 : 2200 + (level - 1) * 500;
     return Math.floor(base * (boss ? 2.0 : 1));
   }
 
@@ -1194,8 +1194,8 @@
       TILE_TYPES.forEach((type) => tileRewards(type, counts[type], depotMultiplier * lootMultiplier));
 
       const longLineCount = scanned.lines.filter((line) => line.length >= 4).length;
-      const baseDamage = cleared * 3;
-      const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
+      const baseDamage = cleared * 6;
+      const ammoDamage = counts.ammo * 12 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
       let skillDamage = 0;
       if (state.activeHero === "rhea") skillDamage += (state.heroSkills.rhea >= 1 ? 0.03 : 0) + (state.heroSkills.rhea >= 2 && battle.level % 5 === 0 ? 0.05 : 0);
@@ -1203,9 +1203,9 @@
       if (state.activeHero === "tara" && state.heroSkills.tara >= 2) skillDamage += 0.04;
       const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + skillDamage) * (1 + (state.prestige.level || 0) * 0.02) * (state.shelter.specialization === "bastion" ? 1.05 : 1);
       const weaponMultiplier = equippedBonus("Оружие");
-      const specialDamage = triggered.size * 22 * equippedBonus("Модуль") * (state.activeHero === "tara" ? 1.15 + (state.heroSkills.tara >= 1 ? 0.05 : 0) : 1);
-      const chainDamage = cascades * 6;
-      const rawDamage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier * (battle.frenzyBoost || 1)));
+      const specialDamage = triggered.size * 40 * equippedBonus("Модуль") * (state.activeHero === "tara" ? 1.15 + (state.heroSkills.tara >= 1 ? 0.05 : 0) : 1);
+      const chainDamage = cascades * 10;
+      const rawDamage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 20 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier * (battle.frenzyBoost || 1)));
       const damage = Math.min(rawDamage, Math.max(1, Math.floor(battle.maxHp * (battle.arcade ? 0.22 : DATA.balance.raidDamageCap || 0.15))));
       battle.hp = Math.max(0, battle.hp - damage);
       battle.lastDamage = damage;
@@ -1678,7 +1678,7 @@
 
   function showRules() {
     showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
-      [["19", "ходов в рейде"], ["7×7", "размер поля"], [String(DATA.heroes.length), "героя"]],
+      [["7×7", "размер поля"], [String(DATA.balance.movesPerBattle), "ходов в рейде"], [String(DATA.heroes.length), "героя"]],
       [{ text: "Пройти обучение", action: "replay-onboarding" }, { text: "Понятно", action: "close-modal", primary: true }]);
   }
 
