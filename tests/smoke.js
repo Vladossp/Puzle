@@ -52,7 +52,7 @@ for (const tile of Object.values(data.tiles)) {
 }
 
 const root = path.resolve(__dirname, "..");
-for (const file of ["index.html", "styles.css", "game-data.js", "app.js", "assets/mark.svg", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
+for (const file of ["index.html", "styles.css", "game-data.js", "sounds.js", "app.js", "assets/mark.svg", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
   assert.ok(fs.existsSync(path.join(root, file)), "missing required file: " + file);
 }
 
@@ -61,8 +61,13 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 
 assert.ok(html.indexOf("vk-bridge") < html.indexOf("game-data.js"), "VK Bridge must load before game data");
+assert.ok(html.indexOf("game-data.js") < html.indexOf("sounds.js"), "game data must load before sound");
+assert.ok(html.indexOf("sounds.js") < html.indexOf("app.js"), "sound must load before app.js");
 assert.ok(html.indexOf("game-data.js") < html.indexOf("app.js"), "game data must load before app.js");
 assert.ok(app.includes("VKWebAppInit"), "VK Bridge initialization must exist");
+assert.ok(app.includes('data-action="toggle-sound"'), "a sound toggle button must exist");
+assert.ok(app.includes("state.settings.sound"), "the sound preference must persist in saves");
+assert.ok(app.includes("VKWebAppViewHide"), "sound must be suspended when the app is hidden");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
