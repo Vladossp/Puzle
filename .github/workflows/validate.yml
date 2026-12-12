@@ -25,5 +25,10 @@ jobs:
           node --check app.js
           node --check game-data.js
           node --check tests/smoke.js
+          node --check tests/dom.js
+      - name: Install test dependencies
+        run: npm ci
       - name: Run project smoke tests
         run: node tests/smoke.js
+      - name: Run DOM boot and board checks
+        run: node tests/dom.js

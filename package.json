@@ -1,0 +1,12 @@
+{
+  "name": "puzle-last-frontier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Последний рубеж — VK Mini App match-3. Игра работает без npm; npm нужен только для локального запуска автотестов.",
+  "scripts": {
+    "test": "node --check app.js && node --check game-data.js && node --check tests/smoke.js && node --check tests/dom.js && node tests/smoke.js && node tests/dom.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0"
+  }
+}
