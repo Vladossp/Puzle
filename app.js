@@ -330,14 +330,17 @@
   async function showBonusRewarded(type) {
     if (busy) return;
     const reward = (type === "double" && lastWinReward) ? { ...lastWinReward } : null;
-    if (!reward) return;
+    const isContinue = type === "continue";
+    if (!reward && !isContinue) return;
     if (state.daily.bonusAdClaims >= MAX_BONUS_ADS) {
       showToast("Лимит бонусных видео на сегодня исчерпан.");
+      if (isContinue) confirmLose();
       return;
     }
     const bridge = window.vkBridge;
     if (!bridge || !bridgeInitialized) {
-      showToast("Бонусное видео доступно при запуске игры внутри ВКонтакте.");
+      if (isContinue) confirmLose();
+      else showToast("Бонусное видео доступно при запуске игры внутри ВКонтакте.");
       return;
     }
     busy = true;
@@ -345,24 +348,35 @@
     try {
       const availability = await bridge.send("VKWebAppCheckNativeAds", { ad_format: "reward" });
       if (!availability || availability.result !== true) {
-        showToast("Сейчас нет доступного видео. Попробуйте позже.");
+        if (isContinue) confirmLose();
+        else showToast("Сейчас нет доступного видео. Попробуйте позже.");
         return;
       }
       const result = await bridge.send("VKWebAppShowNativeAds", { ad_format: "reward" });
       if (!result || result.result !== true) {
-        showToast("Видео не завершено — бонус не начислен.");
+        if (isContinue) confirmLose();
+        else showToast("Видео не завершено — бонус не начислен.");
         return;
       }
       state.daily.bonusAdClaims += 1;
-      Object.keys(reward).forEach((key) => {
-        state.resources[key] = number(state.resources[key]) + reward[key];
-      });
-      sfx("reward");
-      showToast("Награда за рейд удвоена!");
+      if (type === "double" && reward) {
+        Object.keys(reward).forEach((key) => {
+          state.resources[key] = number(state.resources[key]) + reward[key];
+        });
+        sfx("reward");
+        showToast("Награда за рейд удвоена!");
+      } else if (type === "continue" && battle) {
+        battle.moves = 5;
+        battle.resolving = false;
+        battle.selected = null;
+        sfx("reward");
+        showToast("Отряд вернулся в бой: +5 ходов!");
+      }
       saveGame(true);
     } catch (error) {
       console.warn("Bonus rewarded ad was not completed", error);
-      showToast("Не удалось показать рекламу. Бонус не начислен.");
+      if (isContinue) confirmLose();
+      else showToast("Не удалось показать рекламу. Бонус не начислен.");
     } finally {
       busy = false;
       render();
@@ -1391,13 +1405,37 @@
     sfx("lose");
     const level = battle.level;
     const wasArcade = !!battle.arcade;
-    if (wasArcade) state.arcade.best = Math.max(state.arcade.best, level - 1);
+    if (wasArcade) {
+      state.arcade.best = Math.max(state.arcade.best, level - 1);
+      battle = null;
+      saveGame(true);
+      render();
+      showModal("Оборона завершена", "Вы продержались до волны " + level + ". Попробуйте побить рекорд.", "↻",
+        [[String(Math.max(0, level - 1)), "волн пройдено"], ["0", "энергии · бесплатно"]],
+        [{ text: "Ещё попытка", action: "start-arcade", primary: true }, { text: "Вернуться к карте", action: "close-modal" }]);
+      return;
+    }
+    if (state.daily.bonusAdClaims < MAX_BONUS_ADS) {
+      showModal("Ходы закончились", "Посмотрите короткое видео, чтобы вернуть 5 ходов и продолжить рейд без расхода энергии.", "↻",
+        [["5", "доп. ходов"], ["0", "энергии"]],
+        [
+          { text: "Продолжить за видео", action: "continue-for-ad", primary: true },
+          { text: "Отступить", action: "confirm-lose" }
+        ]);
+      return;
+    }
+    confirmLose();
+  }
+
+  function confirmLose() {
+    if (!battle) return;
+    const level = battle.level;
     battle = null;
     saveGame(true);
     render();
-    showModal(wasArcade ? "Оборона завершена" : "Отряд отступил", wasArcade ? "Вы продержались до волны " + level + ". Попробуйте побить рекорд." : "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
-      wasArcade ? [[String(Math.max(0, level - 1)), "волн пройдено"], ["0", "энергии · бесплатно"]] : [["0", "награда"], ["1", "энергия за попытку"]],
-      [{ text: wasArcade ? "Ещё попытка" : "Повторить рейд", action: wasArcade ? "start-arcade" : "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
+    showModal("Отряд отступил", "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
+      [["0", "награда"], ["1", "энергия за попытку"]],
+      [{ text: "Повторить рейд", action: "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
   }
 
   function leaveBattle() {
@@ -1984,6 +2022,8 @@
       case "daily-login": claimLoginReward(); break;
       case "reward-ad": showRewardedAd(); break;
       case "double-reward": closeModal(); showBonusRewarded("double"); break;
+      case "continue-for-ad": closeModal(); showBonusRewarded("continue"); break;
+      case "confirm-lose": closeModal(); confirmLose(); break;
       case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
       case "select-level": selectedLevel = number(actionNode.dataset.level); render(); break;
       case "start-battle": startBattle(selectedLevel); break;
