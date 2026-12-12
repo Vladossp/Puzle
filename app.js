@@ -7,6 +7,11 @@
   const BOARD_SIZE = DATA.balance.boardSize;
   const MAX_ADS = DATA.balance.rewardedAdsPerDay;
   const MAX_BONUS_ADS = DATA.balance.bonusAdsPerDay || 3;
+  const PLAY_GOALS = [
+    { seconds: 180, label: "3 минуты", reward: { coins: 50 } },
+    { seconds: 300, label: "5 минут", reward: { scrap: 40 } },
+    { seconds: 600, label: "10 минут", reward: { alloy: 30, coins: 80 } }
+  ];
   const MAX_DAILY_RAIDS = 0;
   const MAX_ARCADE_RUNS = DATA.balance.arcadeDailyRuns || 3;
   const MAX_CASCADES = DATA.balance.maxCascadesPerMove || 10;
@@ -64,7 +69,7 @@
 
   function createDailyState() {
     return {
-      date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false, chestProgress: 0, chestClaimed: false,
+      date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false, chestProgress: 0, chestClaimed: false, playSeconds: 0, playClaimed: [],
       quests: Object.fromEntries(DATA.missions.map((mission) => [mission.id, 0])),
       claimed: [], raidsPlayed: 0, arcadeRuns: 0
     };
@@ -187,6 +192,8 @@
     out.daily.bonusAdClaims = number(out.daily.bonusAdClaims);
     out.daily.chestProgress = number(out.daily.chestProgress);
     out.daily.chestClaimed = !!out.daily.chestClaimed;
+    out.daily.playSeconds = number(out.daily.playSeconds);
+    out.daily.playClaimed = Array.isArray(out.daily.playClaimed) ? out.daily.playClaimed : [];
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
@@ -628,7 +635,7 @@
           <div class="ad-copy"><strong>Поставка с воздуха · ${MAX_ADS - state.daily.adClaims}/${MAX_ADS}</strong><span>Видео даст +25 деталей и 1 дополнительный вход в рейд. Проходок: ${state.raidPasses}.</span></div>
           <button class="btn btn-small btn-secondary" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>Смотреть</button>
         </section>
-        <p class="footer-note">Гидропоника производит провизию, пока вас нет. Энергия восстанавливается со временем. Прогресс хранится на устройстве и синхронизируется с VK, когда это доступно.</p>
+        <p class="footer-note">Гидропоника производит провизию, пока вас нет. Энергия восстанавливается со временем. Время сегодня: ${Math.floor(state.daily.playSeconds / 60)} мин. Прогресс синхронизируется с VK.</p>
       </main>`;
   }
 
@@ -1413,6 +1420,19 @@
     saveGame(true);
     render();
     showToast("Бомба подготовлена к рейду.");
+  }
+
+  function grantPlayGoals() {
+    let granted = false;
+    PLAY_GOALS.forEach((goal) => {
+      if (!state.daily.playClaimed.includes(goal.label) && state.daily.playSeconds >= goal.seconds) {
+        state.daily.playClaimed.push(goal.label);
+        applyRewardBundle(goal.reward);
+        showToast("Награда за " + goal.label + " в игре: " + formatBundle(goal.reward) + ".");
+        granted = true;
+      }
+    });
+    return granted;
   }
 
   function claimChest() {
@@ -2321,9 +2341,11 @@
     if (offline.energy > 0 || offline.food > 0) showOfflineModal(offline);
     setInterval(() => {
       const before = state.energy.value;
+      state.daily.playSeconds += 30;
+      const playGranted = grantPlayGoals();
       syncEnergy();
       const produced = syncProduction();
-      if (before !== state.energy.value || produced || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active || (activeTab === "defense" && state.defense.lastAt) || (activeTab === "command" && !state.radio.active && Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000)))) {
+      if (before !== state.energy.value || produced || playGranted || (!battle && (state.energy.value < energyCap() || state.expeditions.active || state.armory.crafting || state.defense.active || (activeTab === "defense" && state.defense.lastAt) || (activeTab === "command" && !state.radio.active && Date.now() - state.radio.lastAt >= 6 * 60 * 60 * 1000)))) {
         saveGame();
         if (!battle) render();
       }
