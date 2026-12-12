@@ -72,6 +72,8 @@ assert.ok(app.includes("VKWebAppViewHide"), "sound must be suspended when the ap
 assert.ok(app.includes('action: "double-reward"'), "win reward must be doubleable via a rewarded ad");
 assert.ok(app.includes("state.daily.bonusAdClaims"), "bonus ad claims must be tracked per day");
 assert.ok(app.includes("continue-for-ad"), "a lost raid must be continuable via a rewarded ad");
+assert.ok(app.includes("loginStreak"), "daily login streak must be tracked");
+assert.ok(app.includes("offlineGains"), "offline gains must be summarized on launch");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");

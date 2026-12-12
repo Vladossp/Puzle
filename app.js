@@ -32,6 +32,36 @@
     return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   }
 
+  function dayKeyOffset(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  }
+
+  function updateLoginStreak() {
+    const today = todayKey();
+    if (state.loginStreak.lastDay === today) return;
+    state.loginStreak.count = state.loginStreak.lastDay === dayKeyOffset(-1) ? state.loginStreak.count + 1 : 1;
+    state.loginStreak.lastDay = today;
+  }
+
+  function offlineGains() {
+    const now = Date.now();
+    let energy = 0;
+    const cap = energyCap();
+    if (state.energy.value < cap) {
+      const elapsed = Math.max(0, now - state.energy.updatedAt);
+      energy = Math.min(cap - state.energy.value, Math.floor(elapsed / DATA.balance.energyRegenMs));
+    }
+    let food = 0;
+    const hydroLevel = number(state.buildings.hydro);
+    const hydroResident = residentMultiplier("hydro");
+    const elapsed = Math.max(0, now - state.productionAt);
+    const cycles = Math.min(24, Math.floor(elapsed / DATA.balance.hydroProductionMs));
+    if (cycles > 0) food = Math.floor(cycles * DATA.balance.hydroProductionFood * hydroLevel * hydroResident);
+    return { energy, food };
+  }
+
   function createDailyState() {
     return {
       date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false,
@@ -54,6 +84,7 @@
       version: DATA.version,
       updatedAt: now,
       settings: { sound: true },
+      loginStreak: { count: 0, lastDay: "" },
       resources: { ...DATA.balance.startingResources },
       raidPasses: 0,
       energy: { value: DATA.balance.energyCap, updatedAt: now },
@@ -138,6 +169,7 @@
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
     out.settings = { sound: !(raw.settings && raw.settings.sound === false) };
+    out.loginStreak = { count: number(raw.loginStreak && raw.loginStreak.count), lastDay: String((raw.loginStreak && raw.loginStreak.lastDay) || "") };
     if (out.daily.date !== todayKey()) out.daily = createDailyState();
     return out;
   }
@@ -553,7 +585,7 @@
 
         <section class="daily-strip">
           <div class="daily-symbol">${login ? "✓" : "✦"}</div>
-          <div class="daily-copy"><strong>${login ? "Ежедневный паёк получен" : "Ежедневный паёк"}</strong><span>${login ? "До следующего пополнения осталось немного времени." : "+100 жетонов и +25 деталей за вход."}</span></div>
+          <div class="daily-copy"><strong>${login ? "Ежедневный паёк получен" : "Ежедневный паёк"}</strong><span>${login ? "До следующего пополнения осталось немного времени." : "+100 жетонов и +25 деталей за вход."} · Серия входов: ${state.loginStreak.count} дн.</span></div>
           <button class="btn btn-small ${login ? "btn-secondary" : "btn-primary"}" data-action="daily-login" ${login ? "disabled" : ""}>${login ? "Получено" : "Забрать"}</button>
         </section>
 
@@ -1305,11 +1337,12 @@
   function claimLoginReward() {
     if (state.daily.loginClaimed) return;
     state.daily.loginClaimed = true;
-    state.resources.coins += DATA.balance.dailyLogin.coins;
+    const streakBonus = Math.min(Math.max(0, state.loginStreak.count - 1) * 20, 100);
+    state.resources.coins += DATA.balance.dailyLogin.coins + streakBonus;
     state.resources.scrap += DATA.balance.dailyLogin.scrap;
     saveGame(true);
     render();
-    showToast("Паёк получен: +100 жетонов и +25 деталей.");
+    showToast("Паёк получен: +" + (DATA.balance.dailyLogin.coins + streakBonus) + " жетонов и +" + DATA.balance.dailyLogin.scrap + " деталей." + (streakBonus ? " Серия " + state.loginStreak.count + " дн." : ""));
   }
 
   function claimMission(id) {
@@ -1473,6 +1506,15 @@
   function closeModal() {
     const root = $("#modal-root");
     if (root) root.innerHTML = "";
+  }
+
+  function showOfflineModal(gains) {
+    const items = [];
+    if (gains.energy > 0) items.push(["+" + gains.energy, "энергии"]);
+    if (gains.food > 0) items.push(["+" + fmt(gains.food), "провизии"]);
+    showModal("Пока вас не было", "Убежище продолжало работать, пока вы отсутствовали. Запасы пополнены.", "☀",
+      items,
+      [{ text: "Отлично", action: "close-modal", primary: true }]);
   }
 
   const ONBOARDING_STEPS = [
@@ -2086,6 +2128,8 @@
       : (local || createDefaultSave());
     state = normalizeSave(state);
     if (window.SFX) window.SFX.setEnabled(state.settings.sound);
+    updateLoginStreak();
+    const offline = offlineGains();
     syncEnergy();
     syncProduction();
     saveGame(true);
@@ -2101,6 +2145,7 @@
     });
     window.addEventListener("pagehide", () => saveGame(true));
     render();
+    if (offline.energy > 0 || offline.food > 0) showOfflineModal(offline);
     setInterval(() => {
       const before = state.energy.value;
       syncEnergy();
