@@ -6,6 +6,7 @@
   const TILE_TYPES = Object.keys(DATA.tiles);
   const BOARD_SIZE = DATA.balance.boardSize;
   const MAX_ADS = DATA.balance.rewardedAdsPerDay;
+  const MAX_BONUS_ADS = DATA.balance.bonusAdsPerDay || 3;
   const MAX_DAILY_RAIDS = 0;
   const MAX_ARCADE_RUNS = DATA.balance.arcadeDailyRuns || 3;
   const MAX_CASCADES = DATA.balance.maxCascadesPerMove || 10;
@@ -24,6 +25,7 @@
   let bridgeInitialized = false;
   let bannerAttempted = false;
   let busy = false;
+  let lastWinReward = null;
 
   function todayKey() {
     const d = new Date();
@@ -32,7 +34,7 @@
 
   function createDailyState() {
     return {
-      date: todayKey(), adClaims: 0, loginClaimed: false,
+      date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false,
       quests: Object.fromEntries(DATA.missions.map((mission) => [mission.id, 0])),
       claimed: [], raidsPlayed: 0, arcadeRuns: 0
     };
@@ -131,6 +133,7 @@
     out.story = { seen: Array.isArray(raw.story && raw.story.seen) ? raw.story.seen.filter(id => DATA.storyEvents.some(x => x.id === id)) : [], decisions: Array.isArray(raw.story && raw.story.decisions) ? raw.story.decisions.filter(x => DATA.storyEvents.some(e => e.id === x.eventId)).slice(-20) : [] };
     out.shelter = { specialization: DATA.shelterSpecializations.some(x => x.id === (raw.shelter && raw.shelter.specialization)) ? raw.shelter.specialization : "" };
     out.daily.adClaims = number(out.daily.adClaims);
+    out.daily.bonusAdClaims = number(out.daily.bonusAdClaims);
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
@@ -318,6 +321,48 @@
     } catch (error) {
       console.warn("Rewarded ad was not completed", error);
       showToast("Не удалось показать рекламу. Награда не начислена.");
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  async function showBonusRewarded(type) {
+    if (busy) return;
+    if (state.daily.bonusAdClaims >= MAX_BONUS_ADS) {
+      showToast("Лимит бонусных видео на сегодня исчерпан.");
+      return;
+    }
+    const bridge = window.vkBridge;
+    if (!bridge || !bridgeInitialized) {
+      showToast("Бонусное видео доступно при запуске игры внутри ВКонтакте.");
+      return;
+    }
+    busy = true;
+    render();
+    try {
+      const availability = await bridge.send("VKWebAppCheckNativeAds", { ad_format: "reward" });
+      if (!availability || availability.result !== true) {
+        showToast("Сейчас нет доступного видео. Попробуйте позже.");
+        return;
+      }
+      const result = await bridge.send("VKWebAppShowNativeAds", { ad_format: "reward" });
+      if (!result || result.result !== true) {
+        showToast("Видео не завершено — бонус не начислен.");
+        return;
+      }
+      state.daily.bonusAdClaims += 1;
+      if (type === "double" && lastWinReward) {
+        Object.keys(lastWinReward).forEach((key) => {
+          state.resources[key] = number(state.resources[key]) + lastWinReward[key];
+        });
+        sfx("reward");
+        showToast("Награда за рейд удвоена!");
+      }
+      saveGame(true);
+    } catch (error) {
+      console.warn("Bonus rewarded ad was not completed", error);
+      showToast("Не удалось показать рекламу. Бонус не начислен.");
     } finally {
       busy = false;
       render();
@@ -1312,6 +1357,7 @@
       alloy: Math.floor((20 + level * 3) * (battle.rewardMultiplier || 1)),
       coins: Math.floor((45 + level * 8 + starBonus) * (battle.rewardMultiplier || 1) * residentMultiplier("hq"))
     };
+    lastWinReward = reward;
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
     state.resources.alloy += reward.alloy;
@@ -1327,9 +1373,14 @@
     selectedLevel = Math.min(30, Math.max(level + 1, state.campaign.unlocked));
     saveGame(true);
     render();
+    const winActions = [
+      ...(state.daily.bonusAdClaims < MAX_BONUS_ADS ? [{ text: "Удвоить награду · видео", action: "double-reward" }] : []),
+      { text: level >= 30 ? "К карте рейдов" : "Следующий рейд", action: "next-level", primary: true },
+      { text: "В убежище", action: "close-modal" }
+    ];
     showModal("Победа!", "Отряд вернулся с припасами. Оценка рейда: " + "★".repeat(stars) + "☆".repeat(3 - stars) + (starBonus ? ". Новый рекорд принёс +" + starBonus + " жетонов." : "."), "✦",
       [["+" + fmt(reward.scrap), "детали"], ["+" + fmt(reward.food), "провизия"], ["+" + fmt(reward.alloy), "сплав"], ["+" + fmt(reward.coins), "жетоны"]],
-      [{ text: level >= 30 ? "К карте рейдов" : "Следующий рейд", action: "next-level", primary: true }, { text: "В убежище", action: "close-modal" }]);
+      winActions);
   }
 
 
@@ -1930,6 +1981,7 @@
       case "onboarding-skip": state.chronicle.onboardingCompleted = true; saveGame(true); closeModal(); break;
       case "daily-login": claimLoginReward(); break;
       case "reward-ad": showRewardedAd(); break;
+      case "double-reward": closeModal(); showBonusRewarded("double"); break;
       case "upgrade-building": upgradeBuilding(actionNode.dataset.id); break;
       case "select-level": selectedLevel = number(actionNode.dataset.level); render(); break;
       case "start-battle": startBattle(selectedLevel); break;

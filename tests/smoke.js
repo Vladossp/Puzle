@@ -40,6 +40,7 @@ assert.deepEqual(data.achievements.map((achievement) => achievement.id), ["first
 assert.deepEqual(data.missions.map((mission) => mission.id), ["win", "match", "upgrade", "special", "combo"]);
 assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seven food per level");
 assert.equal(data.balance.rewardedAdScrap, 25, "rewarded ad must grant 25 scrap");
+assert.equal(data.balance.bonusAdsPerDay, 3, "bonus rewarded ad budget must be configured");
 assert.equal(data.balance.raidPassesPerAd, 1, "rewarded ad must grant one raid pass");
 assert.equal(data.balance.arcadeRewardMultiplier, 0.3, "arcade rewards must be reduced");
 assert.equal(data.balance.raidDamageCap, 0.10, "raid damage must be capped at 10% per move");
@@ -68,6 +69,8 @@ assert.ok(app.includes("VKWebAppInit"), "VK Bridge initialization must exist");
 assert.ok(app.includes('data-action="toggle-sound"'), "a sound toggle button must exist");
 assert.ok(app.includes("state.settings.sound"), "the sound preference must persist in saves");
 assert.ok(app.includes("VKWebAppViewHide"), "sound must be suspended when the app is hidden");
+assert.ok(app.includes('action: "double-reward"'), "win reward must be doubleable via a rewarded ad");
+assert.ok(app.includes("state.daily.bonusAdClaims"), "bonus ad claims must be tracked per day");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
