@@ -377,18 +377,53 @@
       </section>`;
   }
 
+  const SECONDARY_TABS = ["defense", "missions", "chronicle", "expeditions", "events", "collection"];
+  const MORE_TAB_META = {
+    defense: { icon: "▣", name: "Оборона" },
+    missions: { icon: "☷", name: "Задачи" },
+    chronicle: { icon: "▤", name: "Хроника" },
+    expeditions: { icon: "⌖", name: "Карта" },
+    events: { icon: "✦", name: "События" },
+    collection: { icon: "▤", name: "Коллекция" }
+  };
+
   function renderNav() {
-    const tabs = [
+    const primary = [
       { id: "base", icon: "⌂", name: "Убежище" },
-      { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" },
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
-      { id: "missions", icon: "☷", name: "Задачи" }, { id: "chronicle", icon: "▤", name: "Хроника" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
+      { id: "command", icon: "⌁", name: "Штаб" },
+      { id: "world", icon: "◎", name: "Мир" }
     ];
-    return `<nav class="nav" aria-label="Основное меню">${tabs.map((tab) => `
+    const moreActive = SECONDARY_TABS.includes(activeTab);
+    const buttons = primary.map((tab) => `
       <button class="nav-btn ${activeTab === tab.id ? "active" : ""}" data-tab="${tab.id}">
         <span class="nav-icon">${tab.icon}</span><span>${tab.name}</span>
-      </button>`).join("")}</nav>`;
+      </button>`).join("");
+    return `<nav class="nav" aria-label="Основное меню">${buttons}
+      <button class="nav-btn ${moreActive ? "active" : ""}" data-action="open-more">
+        <span class="nav-icon">⋯</span><span>Ещё</span>
+      </button></nav>`;
+  }
+
+  function openMore() {
+    let root = $("#modal-root");
+    if (!root) {
+      root = document.createElement("div");
+      root.id = "modal-root";
+      document.body.appendChild(root);
+    }
+    root.innerHTML = `
+      <div class="more-sheet-backdrop" data-action="modal-backdrop">
+        <section class="more-sheet" role="dialog" aria-modal="true" aria-label="Все разделы">
+          <button class="modal-close" data-action="close-modal" aria-label="Закрыть меню">×</button>
+          <div class="eyebrow">ВСЕ РАЗДЕЛЫ</div>
+          <div class="more-grid">${SECONDARY_TABS.map((tab) => `
+            <button class="more-item ${activeTab === tab ? "active" : ""}" data-action="more-tab" data-tab="${tab}">
+              <span class="more-icon">${MORE_TAB_META[tab].icon}</span><span>${MORE_TAB_META[tab].name}</span>
+            </button>`).join("")}</div>
+        </section>
+      </div>`;
   }
 
   function getMainGoal() {
@@ -1517,9 +1552,6 @@
     return html + '</section></main>';
   }
 
-  function renderArmory() { return '<main class="screen">' + renderArmoryContent() + '</main>'; }
-
-
   function startCraft(id) {
     const x=DATA.equipment.find(item=>item.id===id);
     if(!x||state.armory.crafting||state.collection.blueprints<x.blueprintCost||!spend(x.cost)) return showToast('Не хватает ресурсов, чертежей или мастерская занята.');
@@ -1760,12 +1792,10 @@
     if (activeTab === "base") body = renderBase();
     else if (activeTab === "campaign") body = renderCampaign();
     else if (activeTab === "heroes") body = renderHeroes();
-    else if (activeTab === "residents") body = renderCommand();
     else if (activeTab === "world") body = renderWorld();
     else if (activeTab === "defense") body = renderDefense();
     else if (activeTab === "command") body = renderCommand();
     else if (activeTab === "expeditions") body = renderExpeditions();
-    else if (activeTab === "armory") body = renderHeroes();
     else if (activeTab === "events") body = renderEvents();
     else if (activeTab === "collection") body = renderCollection();
     else if (activeTab === "chronicle") body = renderChronicle();
@@ -1836,6 +1866,8 @@
     if (battle && battle.resolving && action !== "show-rules") return;
     switch (action) {
       case "show-rules": showRules(); break;
+      case "open-more": openMore(); break;
+      case "more-tab": closeModal(); setTab(actionNode.dataset.tab); break;
       case "goal-open": setTab(actionNode.dataset.targetTab); break;
       case "onboarding-next": advanceOnboarding(); break;
       case "onboarding-skip": state.chronicle.onboardingCompleted = true; saveGame(true); closeModal(); break;
