@@ -76,15 +76,33 @@ function click(el) {
     await sleep(140);
 
     assert.ok(!q("#app .boot-screen"), "boot screen must be removed after initialization");
-    assert.equal(qa(".nav-btn").length, 11, "11 navigation tabs expected");
+    assert.equal(qa(".nav-btn").length, 6, "5 primary tabs plus the Ещё button expected");
 
-    for (const tab of qa(".nav-btn").map((node) => node.dataset.tab)) {
+    const primary = ["base", "campaign", "heroes", "command", "world"];
+    for (const tab of primary) {
       const btn = q('.nav-btn[data-tab="' + tab + '"]');
-      assert.ok(btn, "navigation button must exist for tab " + tab);
+      assert.ok(btn, "primary navigation button must exist for " + tab);
       click(btn);
       await sleep(10);
       assert.ok(qa(".screen, main").length > 0, "tab " + tab + " must render a screen");
     }
+
+    // Secondary sections live behind the Ещё sheet.
+    const secondary = ["defense", "missions", "chronicle", "expeditions", "events", "collection"];
+    click(q('[data-action="open-more"]'));
+    await sleep(10);
+    assert.equal(qa(".more-item").length, secondary.length, "Ещё sheet must list every secondary section");
+    for (const tab of secondary) {
+      const item = q('.more-item[data-tab="' + tab + '"]');
+      assert.ok(item, "more sheet must contain " + tab);
+      click(item);
+      await sleep(10);
+      assert.ok(qa(".screen, main").length > 0, "secondary tab " + tab + " must render a screen");
+      click(q('[data-action="open-more"]'));
+      await sleep(10);
+    }
+    click(q('[data-action="modal-backdrop"]'));
+    await sleep(10);
 
     // Open campaign, pick sector 1, start a raid.
     click(q('.nav-btn[data-tab="campaign"]'));
@@ -101,7 +119,7 @@ function click(el) {
     assert.ok(q("#battle-health-text").textContent.includes("прочности"), "enemy health must be visible");
     assert.equal(errors.length, 0, "no console/global errors during boot: " + errors.join(" | "));
 
-    console.log("DOM checks passed: boot, 11 tabs, 7x7 board, no initial matches, valid move available.");
+    console.log("DOM checks passed: boot, 5 primary tabs + Ещё sheet, all sections render, 7x7 board, no initial matches, valid move available.");
     process.exit(0);
   } catch (err) {
     console.error("DOM check failed:", err && err.message);
