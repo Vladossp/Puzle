@@ -54,7 +54,7 @@ for (const tile of Object.values(data.tiles)) {
 }
 
 const root = path.resolve(__dirname, "..");
-for (const file of ["index.html", "styles.css", "game-data.js", "sounds.js", "app.js", "assets/mark.svg", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
+for (const file of ["index.html", "styles.css", "game-data.js", "sounds.js", "app.js", "assets/mark.svg", "vendor/vk-bridge.min.js", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
   assert.ok(fs.existsSync(path.join(root, file)), "missing required file: " + file);
 }
 
@@ -78,6 +78,7 @@ for (const [name, src] of [
 }
 
 assert.ok(html.indexOf("vk-bridge") < html.indexOf("game-data.js"), "VK Bridge must load before game data");
+assert.ok(!html.includes("unpkg.com"), "VK Bridge must be self-hosted, not loaded from a CDN");
 assert.ok(html.indexOf("game-data.js") < html.indexOf("sounds.js"), "game data must load before sound");
 assert.ok(html.indexOf("sounds.js") < html.indexOf("app.js"), "sound must load before app.js");
 assert.ok(html.indexOf("game-data.js") < html.indexOf("app.js"), "game data must load before app.js");
@@ -100,6 +101,8 @@ assert.ok(app.includes("createLocks"), "locked obstacle cells must exist");
 assert.ok(app.includes("isLocked"), "locked cells must be protected from swaps");
 assert.ok(app.includes("persistCloud"), "cloud save must be written immediately");
 assert.ok(app.includes("hard-reset"), "hard reset must be available with confirmation");
+assert.ok(app.includes("PLAY_GOALS"), "time-based retention rewards must exist");
+assert.ok(app.includes("state.daily.playSeconds"), "play time must be tracked");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
