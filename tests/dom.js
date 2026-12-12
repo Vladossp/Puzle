@@ -66,6 +66,28 @@ function hasAnyMove(types, size = 7) {
   return false;
 }
 
+function invalidSwapPair(types, size = 7) {
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      if (c + 1 < size) {
+        const t = types.slice();
+        const i = r * size + c;
+        const j = r * size + c + 1;
+        [t[i], t[j]] = [t[j], t[i]];
+        if (!hasLine3(t, size)) return [r, c, r, c + 1];
+      }
+      if (r + 1 < size) {
+        const t = types.slice();
+        const i = r * size + c;
+        const j = (r + 1) * size + c;
+        [t[i], t[j]] = [t[j], t[i]];
+        if (!hasLine3(t, size)) return [r, c, r + 1, c];
+      }
+    }
+  }
+  return null;
+}
+
 function click(el) {
   el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 }
@@ -134,6 +156,20 @@ function click(el) {
     assert.equal(types.length, 49, "7x7 board must render 49 tiles");
     assert.ok(!hasLine3(types), "initial board must not contain ready matches");
     assert.ok(hasAnyMove(types), "initial board must have at least one valid move");
+
+    const pair = invalidSwapPair(types);
+    assert.ok(pair, "board must contain an invalid swap to test the revert");
+    const [ar, ac, br, bc] = pair;
+    const movesBefore = q("#battle-moves").textContent;
+    click(q('.tile[data-row="' + ar + '"][data-col="' + ac + '"]'));
+    await sleep(30);
+    click(q('.tile[data-row="' + br + '"][data-col="' + bc + '"]'));
+    await sleep(320);
+    const reverted = tileTypes();
+    assert.equal(reverted[ar * 7 + ac], types[ar * 7 + ac], "invalid swap must revert the first tile");
+    assert.equal(reverted[br * 7 + bc], types[br * 7 + bc], "invalid swap must revert the second tile");
+    assert.equal(q("#battle-moves").textContent, movesBefore, "invalid swap must not consume a move");
+
     assert.ok(q("#battle-health-text").textContent.includes("прочности"), "enemy health must be visible");
     assert.equal(errors.length, 0, "no console/global errors during boot: " + errors.join(" | "));
 

@@ -1202,8 +1202,8 @@
       battle.board[oldRow][oldCol] = oldValue;
       battle.specials[oldRow][oldCol] = oldSpecial;
       battle.specials[row][col] = newSpecial;
-      battle.selected = [row, col];
-      updateBattleSelection();
+      battle.selected = null;
+      updateBattleFrame(true);
       sfx("invalid");
       showToast("Такой ход не создаёт комбинацию.");
       return;
