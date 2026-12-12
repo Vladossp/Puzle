@@ -62,6 +62,15 @@ const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 
+// Moderation rule: no browser alert/confirm/prompt anywhere.
+for (const [name, src] of [
+  ["app.js", app],
+  ["game-data.js", fs.readFileSync(path.join(root, "game-data.js"), "utf8")],
+  ["sounds.js", fs.readFileSync(path.join(root, "sounds.js"), "utf8")]
+]) {
+  assert.ok(!/\b(alert|confirm|prompt)\s*\(/.test(src), name + " must not use browser dialog APIs");
+}
+
 assert.ok(html.indexOf("vk-bridge") < html.indexOf("game-data.js"), "VK Bridge must load before game data");
 assert.ok(html.indexOf("game-data.js") < html.indexOf("sounds.js"), "game data must load before sound");
 assert.ok(html.indexOf("sounds.js") < html.indexOf("app.js"), "sound must load before app.js");
@@ -83,6 +92,8 @@ assert.ok(app.includes("buy-booster"), "raid boosters must be purchasable with c
 assert.ok(app.includes('selectedBooster === "bomb"'), "booster must be applied to the next raid");
 assert.ok(app.includes("createLocks"), "locked obstacle cells must exist");
 assert.ok(app.includes("isLocked"), "locked cells must be protected from swaps");
+assert.ok(app.includes("persistCloud"), "cloud save must be written immediately");
+assert.ok(app.includes("hard-reset"), "hard reset must be available with confirmation");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
