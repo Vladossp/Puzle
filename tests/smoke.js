@@ -20,7 +20,7 @@ assert.equal(data.balance.hydroProductionMs, 45 * 60 * 1000, "hydroponics produc
 assert.equal(Object.keys(data.tiles).length, 5, "five tile types are expected");
 assert.equal(data.tiles.energy.reward, "energy", "energy cells must restore the energy meter");
 assert.equal(data.buildings.length, 4, "four buildings are expected");
-assert.equal(data.heroes.length, 3, "three heroes are expected");
+assert.equal(data.heroes.length, 4, "four heroes are expected");
 assert.equal(data.missions.length, 5, "five daily missions are expected");
 assert.equal(data.achievements.length, 5, "five long-term achievements are expected");
 assert.equal(data.equipment.length, 4, "four equipment items are expected");
@@ -31,7 +31,7 @@ assert.equal(data.secretShelters.length, 5, "five secret shelters are expected")
 assert.equal(data.caravanOffers.length, 5, "five caravan offers are expected");
 assert.equal(data.storyEvents.length, 5, "five story events are expected");
 assert.equal(data.shelterSpecializations.length, 3, "three shelter specializations are expected");
-assert.equal(Object.keys(data.heroSkillTrees).length, 3, "all heroes need skill trees");
+assert.equal(Object.keys(data.heroSkillTrees).length, 4, "all heroes need skill trees");
 assert.equal(data.globalOperation.target, 2500, "weekly operation target must be configured");
 assert.equal(data.expeditions.length, 5, "five expedition locations are expected");
 assert.equal(data.modifiers.length, 3, "three tactical raid modifiers are expected");
