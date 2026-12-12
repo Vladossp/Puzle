@@ -977,7 +977,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillCharge: 0, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -1024,7 +1024,7 @@
       locks,
       selected: null,
       resolving: false,
-      skillUsed: false,
+      skillCharge: 0,
       comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1,
       bossPhaseTriggered: false,
       arcade: false
@@ -1073,7 +1073,7 @@
           <div class="frenzy-track"><span style="width:${battle.frenzy.active > 0 ? 100 : Math.min(100, Math.round(battle.frenzy.progress / battle.frenzy.target * 100))}%"></span></div>
         </div>
         <div class="battle-controls">
-          <button class="btn btn-secondary" data-action="hero-skill" id="battle-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
+          <button class="btn btn-secondary" data-action="hero-skill" id="battle-skill" ${battle.skillCharge < 100 ? "disabled" : ""}>${battle.skillCharge < 100 ? skillLabel + " · " + Math.floor(battle.skillCharge) + "%" : skillLabel + " · готов"}</button>
           <button class="btn btn-ghost" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Поставка</button>
         </div>
         <p class="battle-tip"><strong>${battle.modifier ? battle.modifier.name + ": " + battle.modifier.description + ". " : ""}</strong>Свайпайте соседние фишки или нажимайте по очереди. Четыре в ряд создают заряд, пять — импульс, а T- и L-комбинации создают бомбу.</p>
@@ -1090,22 +1090,20 @@
   }
 
   function useHeroSkill() {
-    if (!battle || battle.resolving || battle.skillUsed) return;
+    if (!battle || battle.resolving || battle.skillCharge < 100) return;
+    battle.skillCharge = 0;
     sfx("skill");
     const skill = heroSkill(state.activeHero);
     if (skill.damage) {
       battle.hp = Math.max(0, battle.hp - skill.damage);
-      battle.skillUsed = true;
       showToast("Прицельный удар: -" + skill.damage + " прочности.");
       if (battle.hp <= 0) return winBattle();
     } else if (skill.scrap) {
       state.resources.scrap += skill.scrap;
       state.resources.alloy += skill.alloy;
-      battle.skillUsed = true;
       showToast("Полевой разбор: детали и сплав собраны.");
     } else {
       battle.moves += skill.moves;
-      battle.skillUsed = true;
       showToast("Медик поддержала отряд: +" + skill.moves + " хода.");
     }
     saveGame(true);
@@ -1256,6 +1254,9 @@
       await wait(245);
     }
 
+    if (battle && totalCleared > 0) {
+      battle.skillCharge = Math.min(100, (battle.skillCharge || 0) + totalCleared * 3);
+    }
     if (battle && cascades > 0) {
       battle.frenzy.progress += cascades;
       if (battle.frenzy.progress >= battle.frenzy.target) {
@@ -1499,7 +1500,7 @@
       const next = level + 1;
       const enemy = DATA.enemies[(next - 1) % DATA.enemies.length];
       const hp = enemyHP(next, true);
-      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
+      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillCharge: 0, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, locks: createLocks(0), arcade: true, bossPhaseTriggered: false };
       saveGame(true);
       render();
       showToast("Волна " + level + " пройдена. Следующая сильнее!");
@@ -1820,8 +1821,10 @@
     }
     const skill = $("#battle-skill");
     if (skill) {
-      skill.disabled = !!battle.skillUsed || !!battle.resolving;
-      if (battle.skillUsed) skill.textContent = "Навык применён";
+      const activeHero = hero();
+      const label = activeHero.id === "rhea" ? "Прицельный удар" : activeHero.id === "mika" ? "Полевой разбор" : activeHero.id === "tara" ? "Осколочный заряд" : "Тактическая передышка";
+      skill.disabled = battle.skillCharge < 100 || !!battle.resolving;
+      skill.textContent = battle.skillCharge < 100 ? label + " · " + Math.floor(battle.skillCharge) + "%" : label + " · готов";
     }
     const headerValues = {
       energy: fmt(state.energy.value) + " / " + fmt(energyCap()),
@@ -1971,19 +1974,20 @@
     Object.entries(item.reward).forEach(([key, value]) => { state.resources[key] += value; });
     state.world.claimed.push(id); saveGame(true); render(); showToast("Регион обследован. Добыча доставлена.");
   }
-  function startDefense() {
+  function startDefense(sectorId) {
     if (state.defense.active) return showToast("Оборона уже проводится.");
     const defenseCooldown = 24 * 60 * 60 * 1000;
     if (state.defense.lastAt && Date.now() - state.defense.lastAt < defenseCooldown) return showToast("Следующая тревога будет доступна через " + remainingLabel(state.defense.lastAt + defenseCooldown) + ".");
     if (state.resources.food < 25) return showToast("Для подготовки нужно 25 провизии.");
+    const sector = DATA.defenseSectors.find((s) => s.id === sectorId) || DATA.defenseSectors[0];
     state.resources.food -= 25;
     const guard = state.activeHero;
-    const chance = clamp(55 + state.buildings.hq * 4 + state.heroes[guard].level * 3 + state.heroSkills.sana * 4 + (state.shelter.specialization === "bastion" ? 8 : 0), 55, 92);
+    const chance = clamp(55 + state.buildings.hq * 4 + state.heroes[guard].level * 3 + state.heroSkills.sana * 4 + (state.shelter.specialization === "bastion" ? 8 : 0) + sector.risk, 40, 92);
     const success = Math.random() * 100 < chance;
     const now = Date.now();
-    state.defense.active = { startedAt: now, endsAt: now + 2 * 60 * 60 * 1000, guard, success };
+    state.defense.active = { startedAt: now, endsAt: now + 2 * 60 * 60 * 1000, guard, success, sector: sector.id, rewardMult: sector.rewardMult };
     state.defense.lastAt = now;
-    saveGame(true); render(); showToast("Отряд занял позиции. Результат будет через 2 часа.");
+    saveGame(true); render(); showToast("Отряд выдвинулся: " + sector.name + ". Результат через 2 часа.");
   }
   function claimDefense() {
     const active = state.defense.active;
@@ -1991,7 +1995,8 @@
     state.defense.active = null;
     if (active.success) {
       state.defense.wins += 1;
-      state.resources.scrap += 90; state.resources.alloy += 25; state.resources.coins += 65;
+      const m = number(active.rewardMult) || 1;
+      state.resources.scrap += Math.floor(90 * m); state.resources.alloy += Math.floor(25 * m); state.resources.coins += Math.floor(65 * m);
       state.collection.blueprints += 1;
       showToast("Атака отражена! Получены припасы и чертёж.");
     } else {
@@ -2140,7 +2145,20 @@
     const ready = active && Date.now() >= active.endsAt;
     const cooldown = !active && state.defense.lastAt && Date.now() < state.defense.lastAt + 24 * 60 * 60 * 1000;
     const heroName = active ? DATA.heroes.find(x => x.id === active.guard).name : '';
-    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Угроза у внешней стены</div><h1>Оборона убежища</h1></div><div class="level-pill">АТАКИ</div></div><section class="defense-hero"><div class="defense-art">🛡</div><div class="eyebrow">ПЕРИМЕТР СЕКТОРА 07</div><h2>' + (active ? 'Отряд удерживает позиции' : 'Тревога пока не объявлена') + '</h2><p>' + (active ? 'Защитники под командованием ' + heroName + ' отражают волну заражённых.' : 'Подготовьте защиту и отправьте героя на двухчасовое дежурство. За успех — ресурсы и чертёж.') + '</p><div class="mission-progress"><div class="progress-track"><span style="width:' + (active ? (ready ? 100 : Math.max(4, Math.round((Date.now() - active.startedAt) / (active.endsAt - active.startedAt) * 100))) : 0) + '%"></span></div><small>' + (active ? remainingLabel(active.endsAt) : 'Готовность') + '</small></div><button class="btn btn-primary btn-block" data-action="' + (active ? 'claim-defense' : 'start-defense') + '" ' + (active && !ready || !active && (state.resources.food < 25 || cooldown) ? 'disabled' : '') + '>' + (active ? ready ? 'Получить результат' : 'Оборона продолжается' : cooldown ? 'Следующая тревога · ' + remainingLabel(state.defense.lastAt + 24 * 60 * 60 * 1000) : 'Начать оборону · 25 провизии') + '</button></section><section class="panel panel-pad"><div class="eyebrow">История обороны</div><div class="hero-stats"><div class="hero-stat"><strong>' + state.defense.wins + '</strong><span>успешных защит</span></div><div class="hero-stat"><strong>2 ч</strong><span>длительность</span></div><div class="hero-stat"><strong>25</strong><span>провизии</span></div></div></section></main>';
+    const sectorName = active ? ((DATA.defenseSectors.find(s => s.id === active.sector) || {}).name || '') : '';
+    let actions;
+    if (active) {
+      actions = '<button class="btn btn-primary btn-block" data-action="claim-defense" ' + (ready ? '' : 'disabled') + '>' + (ready ? 'Получить результат' : 'Оборона продолжается · ' + remainingLabel(active.endsAt)) + '</button>';
+    } else if (cooldown) {
+      actions = '<button class="btn btn-secondary btn-block" disabled>Следующая тревога · ' + remainingLabel(state.defense.lastAt + 24 * 60 * 60 * 1000) + '</button>';
+    } else {
+      const baseChance = 55 + state.buildings.hq * 4 + state.heroes[state.activeHero].level * 3 + state.heroSkills.sana * 4 + (state.shelter.specialization === "bastion" ? 8 : 0);
+      actions = '<div class="defense-sectors">' + DATA.defenseSectors.map((s) => {
+        const chance = clamp(baseChance + s.risk, 40, 92);
+        return '<article class="defense-sector"><div class="sector-icon">' + s.icon + '</div><div class="sector-copy"><strong>' + s.name + '</strong><p>' + s.desc + '</p><small>Шанс: ' + chance + '% · Награда ×' + s.rewardMult + '</small></div><button class="btn btn-small ' + (state.resources.food < 25 ? 'btn-secondary' : 'btn-primary') + '" data-action="start-defense" data-id="' + s.id + '" ' + (state.resources.food < 25 ? 'disabled' : '') + '>Выбрать</button></article>';
+      }).join('') + '</div>';
+    }
+    return '<main class="screen"><div class="section-head"><div><div class="eyebrow">Угроза у внешней стены</div><h1>Оборона убежища</h1></div><div class="level-pill">АТАКИ</div></div><section class="defense-hero"><div class="defense-art">🛡</div><div class="eyebrow">ПЕРИМЕТР СЕКТОРА 07</div><h2>' + (active ? 'Отряд удерживает позиции' : 'Тревога пока не объявлена') + '</h2><p>' + (active ? 'Защитники под командованием ' + heroName + ' удерживают ' + sectorName + '.' : 'Выберите сектор атаки и отправьте героя на двухчасовое дежурство. Чем опаснее сектор, тем больше награда.') + '</p><div class="mission-progress"><div class="progress-track"><span style="width:' + (active ? (ready ? 100 : Math.max(4, Math.round((Date.now() - active.startedAt) / (active.endsAt - active.startedAt) * 100))) : 0) + '%"></span></div><small>' + (active ? remainingLabel(active.endsAt) : 'Готовность') + '</small></div>' + actions + '</section><section class="panel panel-pad"><div class="eyebrow">История обороны</div><div class="hero-stats"><div class="hero-stat"><strong>' + state.defense.wins + '</strong><span>успешных защит</span></div><div class="hero-stat"><strong>2 ч</strong><span>длительность</span></div><div class="hero-stat"><strong>25</strong><span>провизии</span></div></div></section></main>';
   }
 
   function renderCommand(){
@@ -2276,7 +2294,7 @@
       case "claim-caravan": claimCaravanOffer(actionNode.dataset.id); break;
       case "story-choice": resolveStoryChoice(actionNode.dataset.event, actionNode.dataset.choice); break;
       case "choose-specialization": chooseShelterSpecialization(actionNode.dataset.id); break;
-      case "start-defense": startDefense(); break;
+      case "start-defense": startDefense(actionNode.dataset.id); break;
       case "claim-defense": claimDefense(); break;
       case "radio-choice": resolveRadio(actionNode.dataset.id); break;
       case "upgrade-skill": upgradeHeroSkill(actionNode.dataset.id); break;
