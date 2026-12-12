@@ -8,7 +8,7 @@ require("../game-data.js");
 const data = window.GAME_DATA;
 assert.ok(data, "window.GAME_DATA must be defined");
 assert.equal(data.balance.boardSize, 7, "board size must be 7");
-assert.equal(data.balance.movesPerBattle, 19, "campaign battles should have a tighter move limit");
+assert.equal(data.balance.movesPerBattle, 22, "campaign battles should have a fair move limit");
 assert.equal(data.balance.campaignDailyLimit, 0, "campaign should not have a separate daily entry cap");
 assert.equal(data.balance.arcadeDailyRuns, 3, "arcade daily run cap must be 3");
 assert.equal(data.balance.maxCascadesPerMove, 10, "cascade loop must have a finite cap");
@@ -56,6 +56,12 @@ for (const tile of Object.values(data.tiles)) {
 const root = path.resolve(__dirname, "..");
 for (const file of ["index.html", "styles.css", "game-data.js", "sounds.js", "app.js", "assets/mark.svg", "PROJECT_PROMPT.md", "docs/RELEASE_CHECKLIST.md"]) {
   assert.ok(fs.existsSync(path.join(root, file)), "missing required file: " + file);
+}
+
+for (const building of ["hq", "workshop", "hydro", "depot"]) {
+  for (let level = 1; level <= 8; level += 1) {
+    assert.ok(fs.existsSync(path.join(root, "assets/buildings/" + building + "-" + level + ".svg")), "missing building artwork: " + building + "-" + level);
+  }
 }
 
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
