@@ -64,7 +64,7 @@
 
   function createDailyState() {
     return {
-      date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false,
+      date: todayKey(), adClaims: 0, bonusAdClaims: 0, loginClaimed: false, chestProgress: 0, chestClaimed: false,
       quests: Object.fromEntries(DATA.missions.map((mission) => [mission.id, 0])),
       claimed: [], raidsPlayed: 0, arcadeRuns: 0
     };
@@ -165,6 +165,8 @@
     out.shelter = { specialization: DATA.shelterSpecializations.some(x => x.id === (raw.shelter && raw.shelter.specialization)) ? raw.shelter.specialization : "" };
     out.daily.adClaims = number(out.daily.adClaims);
     out.daily.bonusAdClaims = number(out.daily.bonusAdClaims);
+    out.daily.chestProgress = number(out.daily.chestProgress);
+    out.daily.chestClaimed = !!out.daily.chestClaimed;
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
@@ -587,6 +589,11 @@
           <div class="daily-symbol">${login ? "✓" : "✦"}</div>
           <div class="daily-copy"><strong>${login ? "Ежедневный паёк получен" : "Ежедневный паёк"}</strong><span>${login ? "До следующего пополнения осталось немного времени." : "+100 жетонов и +25 деталей за вход."} · Серия входов: ${state.loginStreak.count} дн.</span></div>
           <button class="btn btn-small ${login ? "btn-secondary" : "btn-primary"}" data-action="daily-login" ${login ? "disabled" : ""}>${login ? "Получено" : "Забрать"}</button>
+        </section>
+        <section class="daily-chest">
+          <div class="chest-icon">🧰</div>
+          <div class="chest-copy"><strong>Сундук дня</strong><span>${state.daily.chestProgress}/${DATA.balance.dailyChest.wins} побед сегодня · ${state.daily.chestClaimed ? "Открыт" : "Награда: " + formatBundle(DATA.balance.dailyChest.reward)}</span></div>
+          <button class="btn btn-small ${!state.daily.chestClaimed && state.daily.chestProgress >= DATA.balance.dailyChest.wins ? "btn-primary" : "btn-secondary"}" data-action="claim-chest" ${state.daily.chestClaimed || state.daily.chestProgress < DATA.balance.dailyChest.wins ? "disabled" : ""}>${state.daily.chestClaimed ? "Получено" : "Открыть"}</button>
         </section>
 
         <div class="building-head"><div><div class="eyebrow">Инфраструктура</div><h2>Развитие убежища</h2></div><div class="subtle">Уровень штаба ${state.buildings.hq}/8</div></div>
@@ -1334,6 +1341,17 @@
     showToast("В отряде теперь " + hero().name + ".");
   }
 
+  function claimChest() {
+    const chest = DATA.balance.dailyChest;
+    if (state.daily.chestClaimed || state.daily.chestProgress < chest.wins) return;
+    state.daily.chestClaimed = true;
+    applyRewardBundle(chest.reward);
+    sfx("reward");
+    saveGame(true);
+    render();
+    showToast("Сундук открыт: " + formatBundle(chest.reward) + ".");
+  }
+
   function claimLoginReward() {
     if (state.daily.loginClaimed) return;
     state.daily.loginClaimed = true;
@@ -1412,6 +1430,7 @@
     state.resources.alloy += reward.alloy;
     state.resources.coins += grantedCoins;
     state.campaign.wins += 1;
+    state.daily.chestProgress = Math.min(DATA.balance.dailyChest.wins, state.daily.chestProgress + 1);
     state.globalOperation.progress += 80;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
     if (level >= 30) state.campaign.completed = true;
@@ -2062,6 +2081,7 @@
       case "onboarding-next": advanceOnboarding(); break;
       case "onboarding-skip": state.chronicle.onboardingCompleted = true; saveGame(true); closeModal(); break;
       case "daily-login": claimLoginReward(); break;
+      case "claim-chest": claimChest(); break;
       case "reward-ad": showRewardedAd(); break;
       case "double-reward": closeModal(); showBonusRewarded("double"); break;
       case "continue-for-ad": closeModal(); showBonusRewarded("continue"); break;
