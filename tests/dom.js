@@ -21,6 +21,7 @@ const origError = w.console.error;
 w.console.error = (...args) => { errors.push("console.error: " + args.join(" ")); origError.apply(w.console, args); };
 
 w.eval(fs.readFileSync(path.join(root, "game-data.js"), "utf8"));
+w.eval(fs.readFileSync(path.join(root, "sounds.js"), "utf8"));
 w.eval(fs.readFileSync(path.join(root, "app.js"), "utf8"));
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,6 +77,16 @@ function click(el) {
     await sleep(140);
 
     assert.ok(!q("#app .boot-screen"), "boot screen must be removed after initialization");
+
+    const soundBtn = q('[data-action="toggle-sound"]');
+    assert.ok(soundBtn, "sound toggle button must be present");
+    click(soundBtn);
+    await sleep(10);
+    assert.equal(q('[data-action="toggle-sound"]').getAttribute("aria-pressed"), "false", "sound must toggle off");
+    click(q('[data-action="toggle-sound"]'));
+    await sleep(10);
+    assert.equal(q('[data-action="toggle-sound"]').getAttribute("aria-pressed"), "true", "sound must toggle back on");
+
     assert.equal(qa(".nav-btn").length, 6, "5 primary tabs plus the Ещё button expected");
 
     const primary = ["base", "campaign", "heroes", "command", "world"];

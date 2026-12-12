@@ -13,6 +13,7 @@
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   const number = (n) => Math.max(0, Math.floor(Number(n) || 0));
   const fmt = (n) => number(n).toLocaleString("ru-RU");
+  const sfx = (name) => { if (window.SFX) window.SFX.play(name); };
 
   let state = null;
   let activeTab = "base";
@@ -50,6 +51,7 @@
     return {
       version: DATA.version,
       updatedAt: now,
+      settings: { sound: true },
       resources: { ...DATA.balance.startingResources },
       raidPasses: 0,
       energy: { value: DATA.balance.energyCap, updatedAt: now },
@@ -132,6 +134,7 @@
     out.daily.loginClaimed = !!out.daily.loginClaimed;
     out.productionAt = number(raw.productionAt) || Date.now();
     out.firstLaunch = !!raw.firstLaunch;
+    out.settings = { sound: !(raw.settings && raw.settings.sound === false) };
     if (out.daily.date !== todayKey()) out.daily = createDailyState();
     return out;
   }
@@ -253,6 +256,10 @@
       }
       bridgeInitialized = true;
       showBanner();
+      if (typeof bridge.subscribe === "function") {
+        bridge.subscribe("VKWebAppViewHide", () => { if (window.SFX) window.SFX.suspend(); });
+        bridge.subscribe("VKWebAppViewShow", () => { if (window.SFX) window.SFX.resume(); });
+      }
     } catch (error) {
       console.info("The game is running outside the VK client.", error);
     }
@@ -305,6 +312,7 @@
       state.daily.adClaims += 1;
       state.resources.scrap += DATA.balance.rewardedAdScrap;
       state.raidPasses += DATA.balance.raidPassesPerAd || 1;
+      sfx("reward");
       saveGame(true);
       showToast("Поставка получена: +" + DATA.balance.rewardedAdScrap + " деталей и +1 проходка в рейд.");
     } catch (error) {
@@ -365,6 +373,7 @@
           </div>
         </div>
         <div class="top-actions">
+          <button class="icon-btn" data-action="toggle-sound" aria-label="${state.settings.sound ? "Выключить звук" : "Включить звук"}" aria-pressed="${state.settings.sound}">${state.settings.sound ? "🔊" : "🔇"}</button>
           <button class="icon-btn" data-action="show-rules" aria-label="Правила">?</button>
         </div>
       </header>
@@ -932,6 +941,7 @@
 
   function useHeroSkill() {
     if (!battle || battle.resolving || battle.skillUsed) return;
+    sfx("skill");
     const skill = heroSkill(state.activeHero);
     if (skill.damage) {
       battle.hp = Math.max(0, battle.hp - skill.damage);
@@ -1022,6 +1032,7 @@
 
       battle.clearing = Array.from(clearSet);
       battle.chainDepth = cascades + 1;
+      sfx(triggered.size ? "special" : (cascades > 0 ? "cascade" : "clear"));
       updateBattleFrame(false);
       await wait(135);
       if (!battle) return totalCleared;
@@ -1147,6 +1158,7 @@
       battle.specials[row][col] = newSpecial;
       battle.selected = [row, col];
       updateBattleSelection();
+      sfx("invalid");
       showToast("Такой ход не создаёт комбинацию.");
       return;
     }
@@ -1154,6 +1166,7 @@
     battle.selected = null;
     battle.moves -= 1;
     battle.resolving = true;
+    sfx("swap");
     try {
       await resolveMatches(forcedSpecials);
       if (!battle) return;
@@ -1269,6 +1282,7 @@
 
   function winBattle() {
     if (!battle) return;
+    sfx("win");
     const level = battle.level;
     if (battle.arcade) {
       const factor = DATA.balance.arcadeRewardMultiplier || 0.3;
@@ -1321,6 +1335,7 @@
 
   function loseBattle() {
     if (!battle) return;
+    sfx("lose");
     const level = battle.level;
     const wasArcade = !!battle.arcade;
     if (wasArcade) state.arcade.best = Math.max(state.arcade.best, level - 1);
@@ -1403,6 +1418,14 @@
     showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
       [["19", "ходов в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
       [{ text: "Понятно", action: "close-modal", primary: true }]);
+  }
+
+  function toggleSound() {
+    state.settings.sound = !state.settings.sound;
+    if (window.SFX) window.SFX.setEnabled(state.settings.sound);
+    saveGame(true);
+    render();
+    if (state.settings.sound) sfx("click");
   }
 
   function showToast(message) {
@@ -1866,6 +1889,7 @@
     if (battle && battle.resolving && action !== "show-rules") return;
     switch (action) {
       case "show-rules": showRules(); break;
+      case "toggle-sound": toggleSound(); break;
       case "open-more": openMore(); break;
       case "more-tab": closeModal(); setTab(actionNode.dataset.tab); break;
       case "goal-open": setTab(actionNode.dataset.targetTab); break;
@@ -1934,6 +1958,7 @@
       ? cloud
       : (local || createDefaultSave());
     state = normalizeSave(state);
+    if (window.SFX) window.SFX.setEnabled(state.settings.sound);
     syncEnergy();
     syncProduction();
     saveGame(true);
