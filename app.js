@@ -329,6 +329,8 @@
 
   async function showBonusRewarded(type) {
     if (busy) return;
+    const reward = (type === "double" && lastWinReward) ? { ...lastWinReward } : null;
+    if (!reward) return;
     if (state.daily.bonusAdClaims >= MAX_BONUS_ADS) {
       showToast("Лимит бонусных видео на сегодня исчерпан.");
       return;
@@ -352,13 +354,11 @@
         return;
       }
       state.daily.bonusAdClaims += 1;
-      if (type === "double" && lastWinReward) {
-        Object.keys(lastWinReward).forEach((key) => {
-          state.resources[key] = number(state.resources[key]) + lastWinReward[key];
-        });
-        sfx("reward");
-        showToast("Награда за рейд удвоена!");
-      }
+      Object.keys(reward).forEach((key) => {
+        state.resources[key] = number(state.resources[key]) + reward[key];
+      });
+      sfx("reward");
+      showToast("Награда за рейд удвоена!");
       saveGame(true);
     } catch (error) {
       console.warn("Bonus rewarded ad was not completed", error);
@@ -893,6 +893,7 @@
   }
 
   function startBattle(level = selectedLevel) {
+    if (busy) return;
     syncEnergy();
     if (level > state.campaign.unlocked) {
       showToast("Сначала завершите предыдущий рейд.");
@@ -1357,11 +1358,12 @@
       alloy: Math.floor((20 + level * 3) * (battle.rewardMultiplier || 1)),
       coins: Math.floor((45 + level * 8 + starBonus) * (battle.rewardMultiplier || 1) * residentMultiplier("hq"))
     };
-    lastWinReward = reward;
+    const grantedCoins = Math.floor(reward.coins * (state.activeHero === "mika" && state.heroSkills.mika >= 2 ? 1.05 : 1));
+    lastWinReward = { scrap: reward.scrap, food: reward.food, alloy: reward.alloy, coins: grantedCoins };
     state.resources.scrap += reward.scrap;
     state.resources.food += reward.food;
     state.resources.alloy += reward.alloy;
-    state.resources.coins += Math.floor(reward.coins * (state.activeHero === "mika" && state.heroSkills.mika >= 2 ? 1.05 : 1));
+    state.resources.coins += grantedCoins;
     state.campaign.wins += 1;
     state.globalOperation.progress += 80;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
