@@ -42,6 +42,7 @@ assert.equal(data.balance.hydroProductionFood, 7, "hydroponics must produce seve
 assert.equal(data.balance.rewardedAdScrap, 25, "rewarded ad must grant 25 scrap");
 assert.equal(data.balance.bonusAdsPerDay, 3, "bonus rewarded ad budget must be configured");
 assert.equal(data.balance.dailyChest.wins, 3, "daily chest must require 3 wins");
+assert.equal(data.defenseSectors.length, 3, "defense must offer three sectors");
 assert.equal(data.balance.raidPassesPerAd, 1, "rewarded ad must grant one raid pass");
 assert.equal(data.balance.arcadeRewardMultiplier, 0.3, "arcade rewards must be reduced");
 assert.equal(data.balance.raidDamageCap, 0.10, "raid damage must be capped at 10% per move");
@@ -103,6 +104,8 @@ assert.ok(app.includes("persistCloud"), "cloud save must be written immediately"
 assert.ok(app.includes("hard-reset"), "hard reset must be available with confirmation");
 assert.ok(app.includes("PLAY_GOALS"), "time-based retention rewards must exist");
 assert.ok(app.includes("state.daily.playSeconds"), "play time must be tracked");
+assert.ok(app.includes("skillCharge"), "hero skill must charge from matches");
+assert.ok(app.includes("defense-sectors"), "defense sector selection must exist");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
@@ -144,7 +147,7 @@ assert.ok(app.includes("function renderDefense()"), "shelter defense must render
 assert.ok(app.includes("function renderCommand()"), "command center must render");
 assert.ok(app.includes("function residentRecruit(id)"), "residents must be recruitable");
 assert.ok(app.includes("function claimRegion(id)"), "world regions must be claimable");
-assert.ok(app.includes("function startDefense()"), "defense event must start");
+assert.ok(app.includes("function startDefense(sectorId)"), "defense event must start from a chosen sector");
 assert.ok(app.includes("function resolveRadio(choiceId)"), "radio choices must resolve");
 assert.ok(app.includes("function upgradeHeroSkill(id)"), "hero skill trees must be upgradeable");
 assert.ok(app.includes("function performPrestige()"), "prestige reset must exist");

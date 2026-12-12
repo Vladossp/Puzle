@@ -70,6 +70,11 @@ window.GAME_DATA = {
     {id:"armored",name:"Бронированная цель",description:"Противник прочнее на 18%",moves:0,hp:1.18,reward:1.2},
     {id:"supply",name:"Окно снабжения",description:"Дополнительные припасы за рейд",moves:0,hp:1,reward:1.25}
   ],
+  defenseSectors: [
+    { id: "north", name: "Северные ворота", icon: "⌖", risk: 0, rewardMult: 1.0, desc: "Обычная угроза." },
+    { id: "east", name: "Восточный периметр", icon: "⚠", risk: -12, rewardMult: 1.6, desc: "Сложнее, но добыча богаче." },
+    { id: "west", name: "Западные склады", icon: "✦", risk: -20, rewardMult: 2.4, desc: "Опасно: крупный приз." }
+  ],
   seasonGoals: [
     {id:"wins5",target:5,reward:{coins:100,scrap:80}},
     {id:"wins10",target:10,reward:{alloy:60,coins:150}},
