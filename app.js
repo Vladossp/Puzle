@@ -1384,22 +1384,54 @@
     if (root) root.innerHTML = "";
   }
 
-  function showOnboardingStep() {
-    const steps = [
-      { title: "Добро пожаловать в убежище", text: "Город пал, но люди ещё держатся. Вы — командир небольшого убежища. Ваша задача — добывать припасы, укреплять базу и постепенно возвращать контроль над городом.", emblem: "⌂", rewards: [["30", "секторов кампании"], ["3", "героя"], ["1", "ваше убежище"]] },
-      { title: "Рейды — путь к ресурсам", text: "На поле 7×7 соединяйте одинаковые фишки. Боеприпасы наносят урон, остальные комбинации приносят материалы. Старайтесь создавать особые фишки и цепочки каскадов.", emblem: "⚑", rewards: [["7×7", "поле боя"], ["19", "ходов"], ["5", "типов фишек"]] },
-      { title: "Развивайте убежище", text: "На главном экране улучшайте здания. Затем открывайте новых жителей и героев, отправляйте экспедиции и исследуйте карту. В разделе «Хроника» всегда можно увидеть свой путь и следующую большую цель.", emblem: "✦", rewards: [["База", "развитие"], ["Мир", "исследование"], ["Цель", "следующий шаг"]] }
+  const ONBOARDING_STEPS = [
+    { title: "Добро пожаловать в убежище", text: "Город пал, но люди ещё держатся. Вы — командир небольшого убежища. Добывайте припасы, укрепляйте базу и возвращайте контроль над городом.", art: "⌂", hint: "30 секторов кампании · 3 героя · ваше убежище" },
+    { title: "Собирайте три в ряд", text: "Свайпните фишку к соседней или нажмите две соседние клетки. Три одинаковых фишки дают урон и ресурсы, четыре и больше создают особые заряды.", art: "⚑", demo: true },
+    { title: "Развивайте убежище", text: "Улучшайте здания на главном экране, открывайте жителей и героев, отправляйте экспедиции. Следующая цель всегда видна на главном экране.", art: "✦", hint: "База · Мир · Следующая цель" }
+  ];
+
+  function onboardDemo() {
+    const layout = [
+      ["ammo", "scrap", "food", "alloy", "energy"],
+      ["food", "food", "food", "scrap", "ammo"],
+      ["alloy", "energy", "scrap", "food", "ammo"]
     ];
-    const step = clamp(state.chronicle.onboardingStep, 0, steps.length - 1);
-    const item = steps[step];
-    showModal(item.title, item.text, item.emblem, item.rewards, [
-      { text: "Пропустить обучение", action: "onboarding-skip" },
-      { text: step === steps.length - 1 ? "Начать игру" : "Далее", action: "onboarding-next", primary: true }
-    ]);
+    return layout.map((row, r) => row.map((type, c) => {
+      const cls = (r === 1 && c >= 1 && c <= 3) ? " match" : "";
+      return `<span class="onboard-tile${cls}">${DATA.tiles[type].icon}</span>`;
+    }).join("")).join("");
+  }
+
+  function showOnboardingStep() {
+    const step = clamp(state.chronicle.onboardingStep, 0, ONBOARDING_STEPS.length - 1);
+    const item = ONBOARDING_STEPS[step];
+    let root = $("#modal-root");
+    if (!root) {
+      root = document.createElement("div");
+      root.id = "modal-root";
+      document.body.appendChild(root);
+    }
+    const demo = item.demo
+      ? `<div class="onboard-demo"><div class="onboard-board">${onboardDemo()}</div><div class="onboard-swipe" aria-hidden="true"><span>👆</span></div></div>`
+      : (item.hint ? `<div class="onboard-hint">${item.hint}</div>` : "");
+    root.innerHTML = `
+      <div class="onboard-backdrop">
+        <section class="onboard-card" role="dialog" aria-modal="true" aria-label="${item.title}">
+          <div class="onboard-art" aria-hidden="true">${item.art}</div>
+          <h2>${item.title}</h2>
+          <p>${item.text}</p>
+          ${demo}
+          <div class="onboard-dots">${ONBOARDING_STEPS.map((_, index) => `<span class="onboard-dot ${index === step ? "active" : ""}"></span>`).join("")}</div>
+          <div class="onboard-actions">
+            <button class="btn btn-secondary" data-action="onboarding-skip">Пропустить</button>
+            <button class="btn btn-primary" data-action="onboarding-next">${step === ONBOARDING_STEPS.length - 1 ? "Начать игру" : "Далее"}</button>
+          </div>
+        </section>
+      </div>`;
   }
 
   function advanceOnboarding() {
-    if (state.chronicle.onboardingStep >= 2) {
+    if (state.chronicle.onboardingStep >= ONBOARDING_STEPS.length - 1) {
       state.chronicle.onboardingCompleted = true;
       state.chronicle.onboardingStep = 0;
       activeTab = "campaign";
@@ -1417,7 +1449,7 @@
   function showRules() {
     showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
       [["19", "ходов в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
-      [{ text: "Понятно", action: "close-modal", primary: true }]);
+      [{ text: "Пройти обучение", action: "replay-onboarding" }, { text: "Понятно", action: "close-modal", primary: true }]);
   }
 
   function toggleSound() {
@@ -1889,6 +1921,7 @@
     if (battle && battle.resolving && action !== "show-rules") return;
     switch (action) {
       case "show-rules": showRules(); break;
+      case "replay-onboarding": closeModal(); state.chronicle.onboardingStep = 0; showOnboardingStep(); break;
       case "toggle-sound": toggleSound(); break;
       case "open-more": openMore(); break;
       case "more-tab": closeModal(); setTab(actionNode.dataset.tab); break;

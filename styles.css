@@ -259,6 +259,26 @@ button:disabled{cursor:not-allowed;opacity:.46}
 .more-item{border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.045);color:var(--muted2);min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:10px;font-weight:850}
 .more-item.active{color:var(--lime);border-color:rgba(193,226,139,.4);background:rgba(193,226,139,.09)}
 .more-icon{font-size:22px;line-height:1}
+.onboard-backdrop{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:20px;background:rgba(4,10,9,.78);backdrop-filter:blur(8px);animation:fadeIn .2s ease}
+.onboard-card{width:min(100%,360px);padding:22px 18px 18px;border:1px solid rgba(193,226,139,.22);border-radius:24px;background:linear-gradient(150deg,#2c4038,#17241f);text-align:center;box-shadow:0 25px 80px rgba(0,0,0,.5)}
+.onboard-art{width:64px;height:64px;margin:0 auto 12px;display:grid;place-items:center;border-radius:20px;background:rgba(193,226,139,.12);font-size:30px;animation:onboardPulse 1.6s ease-in-out infinite}
+@keyframes onboardPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(193,226,139,.35)}50%{transform:scale(1.08);box-shadow:0 0 0 12px rgba(193,226,139,0)}}
+.onboard-card h2{margin:8px 0;font-size:20px;font-weight:950;letter-spacing:-.03em}
+.onboard-card p{color:var(--muted);font-size:11px;line-height:1.55;margin:0 0 14px}
+.onboard-hint{font-size:9px;color:var(--gold);font-weight:850;margin-bottom:14px}
+.onboard-demo{margin:0 auto 14px}
+.onboard-board{display:grid;grid-template-columns:repeat(5,34px);grid-template-rows:repeat(3,34px);gap:4px;width:max-content;margin:0 auto;padding:8px;border-radius:14px;background:rgba(0,0,0,.22)}
+.onboard-tile{display:grid;place-items:center;border-radius:9px;font-size:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07)}
+.onboard-tile.match{animation:onboardMatch 1.4s ease-in-out infinite;border-color:rgba(193,226,139,.7)}
+@keyframes onboardMatch{0%,100%{background:rgba(193,226,139,.16)}50%{background:rgba(193,226,139,.45)}}
+.onboard-swipe{display:flex;justify-content:center;margin-top:8px;color:var(--gold);font-size:24px}
+.onboard-swipe span{animation:onboardSwipe 1.2s ease-in-out infinite}
+@keyframes onboardSwipe{0%,100%{transform:translateX(0)}50%{transform:translateX(15px)}}
+.onboard-dots{display:flex;justify-content:center;gap:6px;margin-bottom:14px}
+.onboard-dot{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.2)}
+.onboard-dot.active{background:var(--lime);width:18px;border-radius:4px}
+.onboard-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(prefers-reduced-motion:reduce){.onboard-art,.onboard-tile.match,.onboard-swipe span{animation:none}}
 
 
 /* Survival expansion: residents, regions, defense and command systems */

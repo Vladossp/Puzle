@@ -143,6 +143,9 @@ assert.ok(!app.includes('[["22", "хода в рейде"]'), "rules must not sh
 assert.ok(app.includes("function renderChronicle()"), "personal player chronicle must render");
 assert.ok(app.includes("function getMainGoal()"), "a clear next long-term goal must be available");
 assert.ok(app.includes("function showOnboardingStep()"), "guided onboarding must exist");
+assert.ok(app.includes("onboard-demo"), "onboarding must include an animated match demo");
+assert.ok(app.includes("replay-onboarding"), "the tutorial must be replayable from the rules screen");
+assert.ok(css.includes(".onboard-card"), "onboarding needs its own styles");
 assert.ok(app.includes("state.chronicle.sessions += 1"), "player session history must be tracked");
 assert.ok(app.includes('activeTab === "chronicle"'), "chronicle tab must be reachable");
 assert.ok(!app.includes('{ id: "residents", icon:'), "standalone residents navigation tab should be removed");

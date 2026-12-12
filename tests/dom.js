@@ -78,6 +78,13 @@ function click(el) {
 
     assert.ok(!q("#app .boot-screen"), "boot screen must be removed after initialization");
 
+    assert.ok(q(".onboard-card"), "first launch must show the animated onboarding");
+    for (let step = 0; step < 3; step += 1) {
+      click(q('[data-action="onboarding-next"]'));
+      await sleep(10);
+    }
+    assert.ok(!q(".onboard-card"), "onboarding must close after the last step");
+
     const soundBtn = q('[data-action="toggle-sound"]');
     assert.ok(soundBtn, "sound toggle button must be present");
     click(soundBtn);
