@@ -78,6 +78,7 @@ assert.ok(app.includes("offlineGains"), "offline gains must be summarized on lau
 assert.ok(app.includes("claim-chest"), "daily chest must be claimable");
 assert.ok(app.includes("maybeCelebrate"), "milestone celebrations must exist");
 assert.ok(app.includes("clear-particle"), "match clear particles must exist");
+assert.ok(app.includes("battle.frenzy"), "combo fury meter must exist");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");

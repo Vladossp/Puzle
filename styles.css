@@ -233,6 +233,11 @@ button:disabled{cursor:not-allowed;opacity:.46}
 @keyframes tileFall{0%{opacity:.25;transform:translateY(-16px) scale(.92)}100%{opacity:1;transform:translateY(0) scale(1)}}
 .clear-particle{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--lime);pointer-events:none;z-index:6;animation:clearBurst .55s ease-out forwards}
 @keyframes clearBurst{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.15)}}
+.frenzy-bar{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:12px;border:1px solid rgba(238,196,111,.18);background:rgba(238,196,111,.06);font-size:9px;font-weight:850;color:var(--gold)}
+.frenzy-bar.active{border-color:rgba(223,129,117,.4);background:rgba(201,109,97,.1);color:#e8a08f}
+.frenzy-track{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.frenzy-track span{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#d9b36a,#e8c07a);transition:width .3s}
+.frenzy-bar.active .frenzy-track span{background:linear-gradient(90deg,#e08a72,#efb09a)}
 .arcade-unlock{gap:9px}
 
 .achievement-heading{margin-top:22px}
