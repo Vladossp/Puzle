@@ -1133,6 +1133,7 @@
       battle.chainDepth = cascades + 1;
       sfx(triggered.size ? "special" : (cascades > 0 ? "cascade" : "clear"));
       updateBattleFrame(false);
+      spawnClearParticles(clearSet);
       await wait(135);
       if (!battle) return totalCleared;
 
@@ -1303,7 +1304,7 @@
     if (!spend(cost)) return showToast("Не хватает ресурсов для улучшения.");
     state.buildings[id] = level + 1;
     updateQuest("upgrade", 1);
-    if (id === "hq") syncEnergy();
+    if (id === "hq") { syncEnergy(); maybeCelebrate("hq", level + 1); }
     saveGame(true);
     render();
     showToast(building.name + " улучшен до уровня " + (level + 1) + ".");
@@ -1431,6 +1432,7 @@
     state.resources.coins += grantedCoins;
     state.campaign.wins += 1;
     state.daily.chestProgress = Math.min(DATA.balance.dailyChest.wins, state.daily.chestProgress + 1);
+    maybeCelebrate("wins", state.campaign.wins);
     state.globalOperation.progress += 80;
     state.campaign.unlocked = Math.min(30, Math.max(state.campaign.unlocked, level + 1));
     if (level >= 30) state.campaign.completed = true;
@@ -1619,6 +1621,38 @@
     element.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
+  }
+
+  function maybeCelebrate(type, value) {
+    const milestones = { wins: [1, 5, 10, 25, 50, 100], hq: [4, 8] };
+    if (!(milestones[type] || []).includes(value)) return;
+    const label = type === "wins" ? "Победа №" + value + "!" : "Штаб уровня " + value + "!";
+    sfx("win");
+    showToast("🎉 " + label + " Убежище растёт.");
+  }
+
+  function spawnClearParticles(clearSet) {
+    const board = $("#battle-board");
+    if (!board) return;
+    clearSet.forEach((key) => {
+      const [r, c] = key.split(",").map(Number);
+      const tile = board.querySelector('.tile[data-row="' + r + '"][data-col="' + c + '"]');
+      if (!tile) return;
+      const rect = tile.getBoundingClientRect();
+      const boardRect = board.getBoundingClientRect();
+      const x = rect.left - boardRect.left + rect.width / 2;
+      const y = rect.top - boardRect.top + rect.height / 2;
+      for (let i = 0; i < 4; i += 1) {
+        const p = document.createElement("span");
+        p.className = "clear-particle";
+        p.style.left = x + "px";
+        p.style.top = y + "px";
+        p.style.setProperty("--dx", (Math.random() * 44 - 22) + "px");
+        p.style.setProperty("--dy", (Math.random() * -40 - 10) + "px");
+        board.appendChild(p);
+        setTimeout(() => { if (p.parentNode) p.remove(); }, 650);
+      }
+    });
   }
 
   function captureBoardCells(board) {
