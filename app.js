@@ -606,7 +606,7 @@
         <section class="panel panel-pad" style="margin-top:12px">
           <div class="eyebrow">Поддержка с воздуха</div>
           <h2 style="margin:5px 0">Рекламная поставка</h2>
-          <p class="subtle">За просмотр видео можно получить дополнительную энергию и детали. Не больше ${MAX_ADS} успешных просмотров в сутки.</p>
+          <p class="subtle">За просмотр видео можно получить дополнительные детали и одну проходку в рейд. Не больше ${MAX_ADS} успешных просмотров в сутки.</p>
           <div class="action-row"><button class="btn btn-secondary btn-block" data-action="reward-ad" ${busy || state.daily.adClaims >= MAX_ADS ? "disabled" : ""}>▶ Получить поставку · ${state.daily.adClaims}/${MAX_ADS}</button></div>
         </section>
       </main>`;
@@ -1293,7 +1293,7 @@
     saveGame(true);
     render();
     showModal(wasArcade ? "Оборона завершена" : "Отряд отступил", wasArcade ? "Вы продержались до волны " + level + ". Попробуйте побить рекорд." : "Ходы закончились. Пополните энергию и попробуйте ещё раз.", "↻",
-      wasArcade ? [[String(Math.max(0, level - 1)), "волн пройдено"], ["1", "энергия за запуск"]] : [["0", "награда"], ["1", "энергия за попытку"]],
+      wasArcade ? [[String(Math.max(0, level - 1)), "волн пройдено"], ["0", "энергии · бесплатно"]] : [["0", "награда"], ["1", "энергия за попытку"]],
       [{ text: wasArcade ? "Ещё попытка" : "Повторить рейд", action: wasArcade ? "start-arcade" : "retry-level", primary: true, level }, { text: "Вернуться к карте", action: "close-modal" }]);
   }
 

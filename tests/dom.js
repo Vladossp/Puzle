@@ -1,0 +1,111 @@
+// DOM boot + board-invariant checks.
+// Loads the real index.html scripts in jsdom and verifies that the game
+// actually boots and that a fresh battle board satisfies the invariants
+// required by PROJECT_PROMPT.md (no ready matches, at least one valid move).
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8")
+  .replace(/<script src="https:\/\/unpkg\.com[^>]*><\/script>/, "")
+  .replace(/<script src="game-data\.js"><\/script>/, "")
+  .replace(/<script src="app\.js"><\/script>/, "");
+
+const errors = [];
+const dom = new JSDOM(html, { url: "https://localhost/", runScripts: "dangerously", pretendToBeVisual: true });
+const w = dom.window;
+w.addEventListener("error", (e) => errors.push("window error: " + ((e.error && e.error.stack) || e.message)));
+const origError = w.console.error;
+w.console.error = (...args) => { errors.push("console.error: " + args.join(" ")); origError.apply(w.console, args); };
+
+w.eval(fs.readFileSync(path.join(root, "game-data.js"), "utf8"));
+w.eval(fs.readFileSync(path.join(root, "app.js"), "utf8"));
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const q = (sel) => w.document.querySelector(sel);
+const qa = (sel) => Array.from(w.document.querySelectorAll(sel));
+
+function tileTypes() {
+  return qa("#battle-board .tile").map((node) => node.dataset.type);
+}
+
+function hasLine3(types, size = 7) {
+  const at = (r, c) => types[r * size + c];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      if (c + 2 < size && at(r, c) && at(r, c) === at(r, c + 1) && at(r, c) === at(r, c + 2)) return true;
+      if (r + 2 < size && at(r, c) && at(r, c) === at(r + 1, c) && at(r, c) === at(r + 2, c)) return true;
+    }
+  }
+  return false;
+}
+
+function hasAnyMove(types, size = 7) {
+  const at = (r, c) => types[r * size + c];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      if (c + 1 < size) {
+        const t = types.slice();
+        const i = r * size + c;
+        const j = r * size + c + 1;
+        [t[i], t[j]] = [t[j], t[i]];
+        if (hasLine3(t, size)) return true;
+      }
+      if (r + 1 < size) {
+        const t = types.slice();
+        const i = r * size + c;
+        const j = (r + 1) * size + c;
+        [t[i], t[j]] = [t[j], t[i]];
+        if (hasLine3(t, size)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function click(el) {
+  el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+}
+
+(async () => {
+  try {
+    await sleep(50);
+    if (q("#app .boot-screen")) w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
+    await sleep(140);
+
+    assert.ok(!q("#app .boot-screen"), "boot screen must be removed after initialization");
+    assert.equal(qa(".nav-btn").length, 11, "11 navigation tabs expected");
+
+    for (const tab of qa(".nav-btn").map((node) => node.dataset.tab)) {
+      const btn = q('.nav-btn[data-tab="' + tab + '"]');
+      assert.ok(btn, "navigation button must exist for tab " + tab);
+      click(btn);
+      await sleep(10);
+      assert.ok(qa(".screen, main").length > 0, "tab " + tab + " must render a screen");
+    }
+
+    // Open campaign, pick sector 1, start a raid.
+    click(q('.nav-btn[data-tab="campaign"]'));
+    await sleep(10);
+    click(q('[data-action="select-level"][data-level="1"]'));
+    await sleep(10);
+    click(q('[data-action="start-battle"]'));
+    await sleep(140);
+
+    const types = tileTypes();
+    assert.equal(types.length, 49, "7x7 board must render 49 tiles");
+    assert.ok(!hasLine3(types), "initial board must not contain ready matches");
+    assert.ok(hasAnyMove(types), "initial board must have at least one valid move");
+    assert.ok(q("#battle-health-text").textContent.includes("прочности"), "enemy health must be visible");
+    assert.equal(errors.length, 0, "no console/global errors during boot: " + errors.join(" | "));
+
+    console.log("DOM checks passed: boot, 11 tabs, 7x7 board, no initial matches, valid move available.");
+    process.exit(0);
+  } catch (err) {
+    console.error("DOM check failed:", err && err.message);
+    if (errors.length) console.error("errors:", errors.slice(0, 5).join(" | "));
+    process.exit(1);
+  }
+})();
