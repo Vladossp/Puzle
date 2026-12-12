@@ -940,7 +940,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -980,7 +980,7 @@
       selected: null,
       resolving: false,
       skillUsed: false,
-      comboCount: 0,
+      comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1,
       bossPhaseTriggered: false,
       arcade: false
     };
@@ -1021,6 +1021,10 @@
             <span class="legend-item"><i class="legend-dot" style="--dot:#7caec7"></i> Сплав</span>
             <span class="legend-item"><i class="legend-dot" style="--dot:#c8a86a"></i> Энергия</span>
           </div>
+        </div>
+        <div class="frenzy-bar ${battle.frenzy.active > 0 ? "active" : ""}" id="frenzy-bar">
+          <span>${battle.frenzy.active > 0 ? "ЯРОСТЬ ×2 · " + battle.frenzy.active + " хода" : "Ярость"}</span>
+          <div class="frenzy-track"><span style="width:${battle.frenzy.active > 0 ? 100 : Math.min(100, Math.round(battle.frenzy.progress / battle.frenzy.target * 100))}%"></span></div>
         </div>
         <div class="battle-controls">
           <button class="btn btn-secondary" data-action="hero-skill" id="battle-skill" ${battle.skillUsed ? "disabled" : ""}>${battle.skillUsed ? "Навык применён" : skillLabel}</button>
@@ -1158,7 +1162,7 @@
       const weaponMultiplier = equippedBonus("Оружие");
       const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
       const chainDamage = cascades * 6;
-      const rawDamage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier));
+      const rawDamage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier * (battle.frenzyBoost || 1)));
       const damage = Math.min(rawDamage, Math.max(1, Math.floor(battle.maxHp * (battle.arcade ? 0.22 : DATA.balance.raidDamageCap || 0.15))));
       battle.hp = Math.max(0, battle.hp - damage);
       battle.lastDamage = damage;
@@ -1200,6 +1204,15 @@
       await wait(245);
     }
 
+    if (battle && cascades > 0) {
+      battle.frenzy.progress += cascades;
+      if (battle.frenzy.progress >= battle.frenzy.target) {
+        battle.frenzy.progress = 0;
+        battle.frenzy.active = 3;
+        sfx("special");
+        showToast("Режим ярости: двойной урон в течение 3 ходов!");
+      }
+    }
     if (battle && battle.hp > 0 && !hasAnyMove(battle.board, battle.specials)) {
       battle.board = createPlayableBoard();
       battle.specials = createSpecialGrid();
@@ -1264,6 +1277,8 @@
     }
 
     battle.selected = null;
+    battle.frenzyBoost = battle.frenzy.active > 0 ? 2 : 1;
+    if (battle.frenzy.active > 0) battle.frenzy.active -= 1;
     battle.moves -= 1;
     battle.resolving = true;
     sfx("swap");
@@ -1406,7 +1421,7 @@
       const next = level + 1;
       const enemy = DATA.enemies[(next - 1) % DATA.enemies.length];
       const hp = enemyHP(next, true);
-      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, arcade: true, bossPhaseTriggered: false };
+      battle = { level: next, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: Math.max(12, DATA.balance.movesPerBattle - Math.floor(next / 4)), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
       saveGame(true);
       render();
       showToast("Волна " + level + " пройдена. Следующая сильнее!");
@@ -1712,6 +1727,16 @@
     }
     const chain = $("#battle-chain-depth");
     if (chain) chain.textContent = "×" + Math.max(0, number(battle.chainDepth));
+    const frenzyBar = $("#frenzy-bar");
+    if (frenzyBar && battle.frenzy) {
+      const active = battle.frenzy.active > 0;
+      const pct = active ? 100 : Math.min(100, Math.round(battle.frenzy.progress / battle.frenzy.target * 100));
+      frenzyBar.classList.toggle("active", active);
+      const frenzyLabel = frenzyBar.querySelector("span");
+      if (frenzyLabel) frenzyLabel.textContent = active ? "ЯРОСТЬ ×2 · " + battle.frenzy.active + " хода" : "Ярость";
+      const frenzyFill = frenzyBar.querySelector(".frenzy-track span");
+      if (frenzyFill) frenzyFill.style.width = pct + "%";
+    }
     const skill = $("#battle-skill");
     if (skill) {
       skill.disabled = !!battle.skillUsed || !!battle.resolving;
