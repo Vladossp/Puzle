@@ -94,7 +94,8 @@
       heroes: {
         rhea: { unlocked: true, level: 1 },
         mika: { unlocked: false, level: 0 },
-        sana: { unlocked: false, level: 0 }
+        sana: { unlocked: false, level: 0 },
+        tara: { unlocked: false, level: 0 }
       },
       activeHero: "rhea",
       daily: createDailyState(),
@@ -687,7 +688,7 @@
     html+=DATA.equipment.map(x=>{const own=state.armory.owned.includes(x.id),copies=number(state.armory.copies[x.id]),level=number(state.armory.levels[x.id]),eq=state.armory.equipped[x.slot]===x.id;const rank=({"Обычное":0,"Редкое":1,"Эпическое":2,"Легендарное":3}[x.rarity]||0)+Math.floor(level/2),rarity=["Обычное","Редкое","Эпическое","Легендарное"][Math.min(3,rank)];const canCraft=!job&&canAfford(x.cost)&&state.collection.blueprints>=x.blueprintCost,label=job?'Мастерская занята':!canAfford(x.cost)?'Не хватает ресурсов':state.collection.blueprints<x.blueprintCost?'Не хватает чертежей':own?'Создать дубликат':'Начать производство';return '<article class="equipment-card"><div class="equipment-icon">'+x.icon+'</div><span class="rarity">'+rarity+' · ур. '+level+'/5</span><strong>'+x.name+'</strong><small>'+x.slot+' · '+x.description+'</small><div class="building-cost">Экземпляров: '+copies+' · '+(own?'Бонус усилен до +'+Math.round(x.bonus*(1+level*.25)*100)+'%':costMarkup(x.cost)+' · '+x.blueprintCost+' черт.')+'</div><small>Производство: '+Math.round(x.craftMs/360000)/10+' ч</small><button class="btn btn-small '+(eq?'btn-secondary':'btn-primary')+'" data-action="'+(own?'equip-equipment':'start-craft')+'" data-id="'+x.id+'" '+(eq||(!own&&!canCraft)?'disabled':'')+'>'+(eq?'Экипировано':own?'Надеть':label)+'</button>'+(own?(canCraft?'<button class="btn btn-small btn-ghost" data-action="start-craft" data-id="'+x.id+'">Создать дубликат</button>':'')+'<button class="btn btn-small btn-secondary" data-action="upgrade-equipment" data-id="'+x.id+'" '+(level>=5||!canAfford({scrap:70+level*55,alloy:18+level*14})?'disabled':'')+'>Улучшить · ур. '+(level+1)+'</button>'+(copies>1&&!eq?'<button class="btn btn-small btn-ghost" data-action="dismantle-equipment" data-id="'+x.id+'">Разобрать дубликат</button>':''):'')+'</article>';}).join('');
     return html+'</section>';
   }
-  function renderHeroes(){return '<main class="screen"><div class="section-head"><div><div class="eyebrow">КОМАНДИР И БОЙЦЫ</div><h1>Отряд</h1></div><div class="subtle">'+DATA.heroes.filter(h=>state.heroes[h.id].unlocked).length+' / 3</div></div><p class="subtle" style="margin:0 2px 13px">Выбирайте бойца для рейдов, развивайте навыки и собирайте экипировку в одном месте.</p><section class="hero-list">'+DATA.heroes.map(item=>renderHero(item)).join('')+'</section><p class="footer-note">Уровень героя повышает эффективность пассивного бонуса. Особый навык можно применить один раз за рейд.</p>'+renderHeroSkillsSection()+renderArmoryContent()+'</main>';}
+  function renderHeroes(){return '<main class="screen"><div class="section-head"><div><div class="eyebrow">КОМАНДИР И БОЙЦЫ</div><h1>Отряд</h1></div><div class="subtle">'+DATA.heroes.filter(h=>state.heroes[h.id].unlocked).length+' / '+DATA.heroes.length+'</div></div><p class="subtle" style="margin:0 2px 13px">Выбирайте бойца для рейдов, развивайте навыки и собирайте экипировку в одном месте.</p><section class="hero-list">'+DATA.heroes.map(item=>renderHero(item)).join('')+'</section><p class="footer-note">Уровень героя повышает эффективность пассивного бонуса. Особый навык можно применить один раз за рейд.</p>'+renderHeroSkillsSection()+renderArmoryContent()+'</main>';}
 
 
   function renderHero(item) {
@@ -953,7 +954,7 @@
     state.daily.arcadeRuns += 1;
     const enemy = DATA.enemies[0];
     const hp = enemyHP(1, true);
-    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
+    battle = { level: 1, enemy: enemy.name, enemyIcon: enemy.icon, hp, maxHp: hp, moves: DATA.balance.movesPerBattle + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0), board: createPlayableBoard(), specials: createSpecialGrid(), selected: null, resolving: false, skillUsed: false, comboCount: 0, frenzy: { progress: 0, target: 5, active: 0 }, frenzyBoost: 1, arcade: true, bossPhaseTriggered: false };
     saveGame(true);
     render();
   }
@@ -993,7 +994,7 @@
       rewardMultiplier: modifier.reward,
       hp: modifiedHp,
       maxHp: modifiedHp,
-      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0)),
+      moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0) + (state.activeHero === "tara" && state.heroSkills.tara >= 3 ? 1 : 0)),
       board,
       specials,
       selected: null,
@@ -1058,6 +1059,7 @@
     const level = heroLevel();
     if (heroId === "rhea") return { damage: 52 + (level - 1) * 9 };
     if (heroId === "mika") return { scrap: 55 + (level - 1) * 8, alloy: 25 + (level - 1) * 4 };
+    if (heroId === "tara") return { damage: 46 + (level - 1) * 8 };
     return { moves: 3 + (level - 1) };
   }
 
@@ -1176,10 +1178,13 @@
       const baseDamage = cleared * 3;
       const ammoDamage = counts.ammo * 7 * (1 + (state.buildings.workshop - 1) * 0.08) * residentMultiplier("workshop");
       const hqMultiplier = 1 + (state.buildings.hq - 1) * 0.06;
-      const skillDamage = state.activeHero === "rhea" ? ((state.heroSkills.rhea >= 1 ? 0.03 : 0) + (state.heroSkills.rhea >= 2 && battle.level % 5 === 0 ? 0.05 : 0)) : (state.activeHero === "sana" && state.heroSkills.sana >= 3 ? 0.03 : 0);
+      let skillDamage = 0;
+      if (state.activeHero === "rhea") skillDamage += (state.heroSkills.rhea >= 1 ? 0.03 : 0) + (state.heroSkills.rhea >= 2 && battle.level % 5 === 0 ? 0.05 : 0);
+      if (state.activeHero === "sana" && state.heroSkills.sana >= 3) skillDamage += 0.03;
+      if (state.activeHero === "tara" && state.heroSkills.tara >= 2) skillDamage += 0.04;
       const heroMultiplier = (state.activeHero === "rhea" ? 1.12 + (heroLevel() - 1) * 0.02 : 1) * (1 + skillDamage) * (1 + (state.prestige.level || 0) * 0.02) * (state.shelter.specialization === "bastion" ? 1.05 : 1);
       const weaponMultiplier = equippedBonus("Оружие");
-      const specialDamage = triggered.size * 22 * equippedBonus("Модуль");
+      const specialDamage = triggered.size * 22 * equippedBonus("Модуль") * (state.activeHero === "tara" ? 1.15 + (state.heroSkills.tara >= 1 ? 0.05 : 0) : 1);
       const chainDamage = cascades * 6;
       const rawDamage = Math.max(1, Math.floor((baseDamage + ammoDamage + longLineCount * 12 + specialDamage + chainDamage) * hqMultiplier * heroMultiplier * weaponMultiplier * (battle.frenzyBoost || 1)));
       const damage = Math.min(rawDamage, Math.max(1, Math.floor(battle.maxHp * (battle.arcade ? 0.22 : DATA.balance.raidDamageCap || 0.15))));
@@ -1583,7 +1588,7 @@
   }
 
   const ONBOARDING_STEPS = [
-    { title: "Добро пожаловать в убежище", text: "Город пал, но люди ещё держатся. Вы — командир небольшого убежища. Добывайте припасы, укрепляйте базу и возвращайте контроль над городом.", art: "⌂", hint: "30 секторов кампании · 3 героя · ваше убежище" },
+    { title: "Добро пожаловать в убежище", text: "Город пал, но люди ещё держатся. Вы — командир небольшого убежища. Добывайте припасы, укрепляйте базу и возвращайте контроль над городом.", art: "⌂", hint: "30 секторов кампании · 4 героя · ваше убежище" },
     { title: "Собирайте три в ряд", text: "Свайпните фишку к соседней или нажмите две соседние клетки. Три одинаковых фишки дают урон и ресурсы, четыре и больше создают особые заряды.", art: "⚑", demo: true },
     { title: "Развивайте убежище", text: "Улучшайте здания на главном экране, открывайте жителей и героев, отправляйте экспедиции. Следующая цель всегда видна на главном экране.", art: "✦", hint: "База · Мир · Следующая цель" }
   ];
@@ -1646,7 +1651,7 @@
 
   function showRules() {
     showModal("Как играть", "Меняйте соседние элементы свайпом или нажатием. Три одинаковых элемента дают урон и ресурсы. Четыре создают линейный заряд, пять — импульс, а T- и L-комбинации создают бомбу. Боссы на каждом пятом секторе переходят в ярость на половине здоровья и отнимают два хода.", "⌘",
-      [["19", "ходов в рейде"], ["7×7", "размер поля"], ["3", "героя"]],
+      [["19", "ходов в рейде"], ["7×7", "размер поля"], [String(DATA.heroes.length), "героя"]],
       [{ text: "Пройти обучение", action: "replay-onboarding" }, { text: "Понятно", action: "close-modal", primary: true }]);
   }
 

@@ -37,7 +37,8 @@ window.GAME_DATA = {
   heroes: [
     { id: "rhea", name: "Рея", role: "Штурмовик", icon: "🛡️", rarity: "ЭПИЧЕСКИЙ БОЕЦ", passive: "Наносит на 12% больше урона, бонус растёт с уровнем. Навык: прицельный удар.", unlockCost: 0 },
     { id: "mika", name: "Мика", role: "Собиратель", icon: "🧰", rarity: "РЕДКИЙ БОЕЦ", passive: "Получает на 15% больше ресурсов, бонус растёт с уровнем. Навык: полевой разбор.", unlockCost: 320 },
-    { id: "sana", name: "Сана", role: "Медик", icon: "🩺", rarity: "РЕДКИЙ БОЕЦ", passive: "Продлевает вылазку. Навык: +3 хода, бонус растёт с уровнем.", unlockCost: 420 }
+    { id: "sana", name: "Сана", role: "Медик", icon: "🩺", rarity: "РЕДКИЙ БОЕЦ", passive: "Продлевает вылазку. Навык: +3 хода, бонус растёт с уровнем.", unlockCost: 420 },
+    { id: "tara", name: "Тара", role: "Техник", icon: "🔧", rarity: "ЭПИЧЕСКИЙ БОЕЦ", passive: "Особые фишки наносят на 15% больше урона. Навык: осколочный заряд.", unlockCost: 360 }
   ],
   enemies: [
     { name: "Заражённый бродяга", subtitle: "Медленный, но упорный противник", icon: "🧟" },
@@ -109,7 +110,8 @@ window.GAME_DATA = {
   heroSkillTrees: {
     rhea:[{name:"Меткий выстрел",description:"+3% урона за уровень"},{name:"Тактический прицел",description:"+5% урона боссам"},{name:"Последний патрон",description:"+1 ход в рейде"}],
     mika:[{name:"Быстрый разбор",description:"+4% добычи ресурсов"},{name:"Ценные находки",description:"+5% жетонов"},{name:"Запасливость",description:"+10% наград экспедиций"}],
-    sana:[{name:"Первая помощь",description:"+1 дополнительный ход"},{name:"Полевой набор",description:"+5% провизии"},{name:"Боевой стимулятор",description:"+3% урона отряду"}]
+    sana:[{name:"Первая помощь",description:"+1 дополнительный ход"},{name:"Полевой набор",description:"+5% провизии"},{name:"Боевой стимулятор",description:"+3% урона отряду"}],
+    tara:[{name:"Взрывная волна",description:"+5% урона особых фишек"},{name:"Капкан",description:"+4% урона отряду"},{name:"Перегрузка",description:"+1 ход в рейде"}]
   },
   achievements: [
     { id: "first_blood", title: "Первый успех", description: "Одержите первую победу в кампании.", target: 1, rewardText: "50 жетонов", reward: { coins: 50 } },
