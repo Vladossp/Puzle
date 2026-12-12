@@ -380,7 +380,7 @@
   function renderNav() {
     const tabs = [
       { id: "base", icon: "⌂", name: "Убежище" },
-      { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" }
+      { id: "world", icon: "◎", name: "Мир" }, { id: "defense", icon: "▣", name: "Оборона" }, { id: "command", icon: "⌁", name: "Штаб" },
       { id: "campaign", icon: "⚑", name: "Рейды" },
       { id: "heroes", icon: "◈", name: "Отряд" },
       { id: "missions", icon: "☷", name: "Задачи" }, { id: "chronicle", icon: "▤", name: "Хроника" }, {id:"expeditions",icon:"⌖",name:"Карта"}, {id:"events",icon:"✦",name:"События"}, {id:"collection",icon:"▤",name:"Коллекция"}
