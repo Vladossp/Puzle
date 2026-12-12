@@ -18,6 +18,7 @@ window.GAME_DATA = {
     bonusAdsPerDay: 3,
     rewardedAdScrap: 25,
     dailyLogin: { coins: 100, scrap: 25 },
+    dailyChest: { wins: 3, reward: { alloy: 40, coins: 90, blueprints: 1 } },
     startingResources: { scrap: 155, food: 130, alloy: 72, coins: 180 }
   },
   tiles: {
