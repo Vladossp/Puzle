@@ -19,6 +19,7 @@
   let state = null;
   let activeTab = "base";
   let selectedLevel = 1;
+  let selectedBooster = null;
   let battle = null;
   let saveTimer = null;
   let toastTimer = null;
@@ -365,7 +366,8 @@
     if (busy) return;
     const reward = (type === "double" && lastWinReward) ? { ...lastWinReward } : null;
     const isContinue = type === "continue";
-    if (!reward && !isContinue) return;
+    const isBooster = type === "booster";
+    if (!reward && !isContinue && !isBooster) return;
     if (state.daily.bonusAdClaims >= MAX_BONUS_ADS) {
       showToast("Лимит бонусных видео на сегодня исчерпан.");
       if (isContinue) confirmLose();
@@ -405,6 +407,10 @@
         battle.selected = null;
         sfx("reward");
         showToast("Отряд вернулся в бой: +5 ходов!");
+      } else if (type === "booster") {
+        selectedBooster = "bomb";
+        sfx("reward");
+        showToast("Бомба будет доступна в начале рейда!");
       }
       saveGame(true);
     } catch (error) {
@@ -657,6 +663,13 @@
           <div class="subtle">Победа приносит детали, провизию, сплав и жетоны. За поражение энергия не возвращается.</div>
           <div class="action-row">
             <button class="btn btn-primary btn-block" data-action="start-battle" ${state.energy.value < 1 && state.raidPasses < 1 ? "disabled" : ""}>Начать рейд · ${state.energy.value>0?"1 энергия":state.raidPasses+" проходка"}</button>
+          </div>
+          <div class="booster-row">
+            <span class="eyebrow">БУСТЕР НА РЕЙД</span>
+            <div class="booster-options">
+              <button class="btn btn-small ${selectedBooster === "bomb" ? "btn-primary" : "btn-secondary"}" data-action="buy-booster" ${selectedBooster === "bomb" || state.resources.coins < 60 ? "disabled" : ""}>${selectedBooster === "bomb" ? "Бомба готова" : "Бомба · 60 жет."}</button>
+              <button class="btn btn-small btn-secondary" data-action="ad-booster" ${selectedBooster === "bomb" || state.daily.bonusAdClaims >= MAX_BONUS_ADS ? "disabled" : ""}>${selectedBooster === "bomb" ? "Активировано" : "Бомба · видео"}</button>
+            </div>
           </div>
           <p class="footer-note">Открыто секторов: ${unlocked}/30 · Рейдов сегодня: ${state.daily.raidsPlayed} · Дополнительных проходок: ${state.raidPasses}. Энергия восстанавливается за 60 минут.</p>
         ${renderArcadeAccess()}
@@ -966,6 +979,12 @@
     const enemy = DATA.enemies[(level - 1) % DATA.enemies.length];
     const modifier = DATA.modifiers[(level - 1) % DATA.modifiers.length];
     const modifiedHp = Math.floor(enemyHP(level) * modifier.hp);
+    const board = createPlayableBoard();
+    const specials = createSpecialGrid();
+    if (selectedBooster === "bomb") {
+      specials[Math.floor(Math.random() * BOARD_SIZE)][Math.floor(Math.random() * BOARD_SIZE)] = "bomb";
+      selectedBooster = null;
+    }
     battle = {
       level,
       enemy: enemy.name,
@@ -975,8 +994,8 @@
       hp: modifiedHp,
       maxHp: modifiedHp,
       moves: Math.max(12, DATA.balance.movesPerBattle + modifier.moves + (state.activeHero === "sana" && state.heroSkills.sana >= 1 ? 1 : 0) + (state.activeHero === "rhea" && state.heroSkills.rhea >= 3 ? 1 : 0)),
-      board: createPlayableBoard(),
-      specials: createSpecialGrid(),
+      board,
+      specials,
       selected: null,
       resolving: false,
       skillUsed: false,
@@ -1355,6 +1374,16 @@
     saveGame(true);
     render();
     showToast("В отряде теперь " + hero().name + ".");
+  }
+
+  function buyBooster() {
+    if (selectedBooster === "bomb") return;
+    if (state.resources.coins < 60) return showToast("Нужно 60 жетонов.");
+    state.resources.coins -= 60;
+    selectedBooster = "bomb";
+    saveGame(true);
+    render();
+    showToast("Бомба подготовлена к рейду.");
   }
 
   function claimChest() {
@@ -2142,6 +2171,8 @@
       case "daily-login": claimLoginReward(); break;
       case "claim-chest": claimChest(); break;
       case "reward-ad": showRewardedAd(); break;
+      case "buy-booster": buyBooster(); break;
+      case "ad-booster": showBonusRewarded("booster"); break;
       case "double-reward": closeModal(); showBonusRewarded("double"); break;
       case "continue-for-ad": closeModal(); showBonusRewarded("continue"); break;
       case "confirm-lose": closeModal(); confirmLose(); break;

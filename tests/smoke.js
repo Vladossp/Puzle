@@ -79,6 +79,8 @@ assert.ok(app.includes("claim-chest"), "daily chest must be claimable");
 assert.ok(app.includes("maybeCelebrate"), "milestone celebrations must exist");
 assert.ok(app.includes("clear-particle"), "match clear particles must exist");
 assert.ok(app.includes("battle.frenzy"), "combo fury meter must exist");
+assert.ok(app.includes("buy-booster"), "raid boosters must be purchasable with coins");
+assert.ok(app.includes('selectedBooster === "bomb"'), "booster must be applied to the next raid");
 assert.ok(app.includes("VKWebAppShowNativeAds"), "rewarded ads integration must exist");
 assert.ok(app.includes("VKWebAppShowBannerAd"), "banner integration must exist");
 assert.ok(app.includes("result.result !== true"), "reward must be gated by successful ad result");
